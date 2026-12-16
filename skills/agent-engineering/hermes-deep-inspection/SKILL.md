@@ -268,7 +268,8 @@ echo '<PROVIDER>_BASE_URL=<正确地址>' >> ~/.hermes/.env
 
 用户问「各渠道在用什么模型」时，只看 config.yaml 的 `model:` 段是错的——那只是主模型。必须分三层查，三层都给出：
 
-1. **配置层**（声明值）：config.yaml 的 `model:`（主模型）、`auxiliary.*`（压缩/标题/审批/记忆刷新等各任务模型）、`smart_model_routing.cheap_model`（短消息路由）、`fallback_providers` / `fallback_base_model_routing`。
+1. **配置层**（声明值）：config.yaml 的 `model:`（主模型）、`auxiliary.*`（压缩/标题/审批/记忆刷新等各任务模型）、`fallback_providers`。
+   - ⚠️ **`smart_model_routing` 与 `fallback_base_model_routing` 都是死键**（2026-12-16 实测）：`smart_model_routing` 的实现已被上游提交 `424e9f36b0`（PR #12732，2026-04-19）删除，本地 v1.0.4 已包含该删除；`fallback_base_model_routing` 无任何源码消费方。写审计报告时**不要把它们列为生效配置**——它们出现在 config.yaml 里、config 校验器也接受它们，但运行时根本不读。判定方法见 `skills/research/step-level-model-routing-2026/SKILL.md` 的「Hermes audit」一节。
 2. **运行层**（实际值，权威）：state.db 的 `session_model_usage` join `sessions`，按渠道分组——光看配置会被历史会话和路由骗到：
    ```sql
    SELECT s.source, mu.model, SUM(mu.api_call_count) AS calls,
@@ -284,7 +285,9 @@ echo '<PROVIDER>_BASE_URL=<正确地址>' >> ~/.hermes/.env
 - `session_model_usage` 的主键含 `task`，同一模型会按 task 拆成多行（如 title_generation 单独一行）；统计按 model 聚合，别按行数判断。
 - `first_seen`/`last_seen` 是 unixepoch 秒，裸读是 17 位大数，必须 `datetime(...,'unixepoch','+8 hours')`。
 
-**审计结论的核心规则：切主模型不会带走辅助层。** `model:` 换了 provider，`auxiliary.*`、`smart_model_routing.cheap_model`、fallback 路由仍留在旧 provider 上；而 ≤200 字符的短消息会全部走 cheap model，所以「消息渠道都切过去了」经常是假象。报告必须分开列「主模型 / 辅助模型 / 短消息路由」三行，并指出 provider 混用的爆炸半径：旧 provider 配额耗尽会同时打掉标题生成、压缩、审批——不是只影响主对话。
+**审计结论的核心规则：切主模型不会带走辅助层。** `model:` 换了 provider，`auxiliary.*` 与 fallback 路由仍留在旧 provider 上；旧 provider 配额耗尽会同时打掉标题生成、压缩、审批——不是只影响主对话。报告必须分开列「主模型 / 辅助模型 / fallback 链」三行，并指出 provider 混用的爆炸半径。
+
+⚠️ **旧版本这条规则里的「≤200 字符短消息走 cheap model」已失效**——`smart_model_routing` 的实现已被上游删除（提交 `424e9f36b0`），本机 config.yaml 里虽仍写着 `enabled: true`，运行时无任何代码读它。**Hermes 没有 per-turn 短消息模型路由**；真正控制「便宜模型干粗活」的手段是 `auxiliary.*`（按任务指定副模型）和 `fallback_providers`（故障切换，不是分流）。审计时不要报告「短消息路由」这一层。
 
 #### 按通道换模型：唯一入口是 `/model`，且必须 session-scoped
 

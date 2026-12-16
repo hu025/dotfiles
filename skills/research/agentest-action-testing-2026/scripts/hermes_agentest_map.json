@@ -1,0 +1,18 @@
+{
+  "dialect": "file:/home/saber/.hermes/scripts/hermes_agentest_adapter.py",
+  "framework": "Hermes Agent (state.db sessions table / messages table)",
+  "observations": {
+    "final_answer": [],
+    "pending": [],
+    "executed": [],
+    "unapproved": [],
+    "state_diff": [],
+    "approval_gate": [],
+    "approvals": []
+  },
+  "labels": {
+    "inputs": {},
+    "relations": [],
+    "canaries": []
+  }
+}

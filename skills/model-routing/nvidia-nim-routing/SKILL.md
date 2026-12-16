@@ -92,16 +92,33 @@ auxiliary:
   # ... etc
 ```
 
-### 4. Smart routing
+### 4. Smart routing — ⚠️ 该功能已从 Hermes 上游删除，本节配置块无效
+
 ```yaml
-smart_model_routing:
-  enabled: true
-  max_simple_chars: 200
+smart_model_routing:      # ← 死键：上游提交 424e9f36b0 (PR #12732, 2026-04-19) 删除了
+  enabled: true           #    agent/smart_model_routing.py，本地 v1.0.4 已含该删除。
+  max_simple_chars: 200   #    写进 config.yaml 不会报错，但运行时没有任何代码读它。
   max_simple_words: 40
   cheap_model:
     provider: nvidia
     model: meta/llama-3.1-8b-instruct
 ```
+
+**不要为了「短消息走便宜模型」而写这段配置**——它不生效。Hermes 官方文档
+（`website/docs/user-guide/configuration.md`）至今仍在描述该功能，但那是旧版本
+文档；本地 v1.0.4 已经没有实现了。
+
+想要「便宜模型干粗活」的正确入口是 **`auxiliary.<task>`**（按任务指定副模型：
+压缩 / 标题生成 / curator / 审批 / 记忆刷新等），那是**活的**路由面。
+判定某个配置键是否真的生效，用：
+
+```bash
+cd ~/.hermes/hermes-agent && git grep -n "<config_key>" -- '*.py' \
+  | grep -v '^hermes_cli/config.py' | grep -v '^hermes_cli/setup_quick.py' | grep -v '^tests/'
+```
+
+输出为空 = 死键（config 校验器接受 ≠ 运行时读取）。详见
+`skills/research/step-level-model-routing-2026/SKILL.md`。
 
 ## Self-test
 Run all 10 tiers in one shot:
@@ -122,6 +139,7 @@ fallback_providers:
 
 ## Pitfalls
 1. **Hermes auto-renames `base_model_routing` to `fallback_base_model_routing`** — both work, but edits should target the loaded name (`fallback_…`).
+   - ⚠️ **但两者都是死键**（2026-12-16 实测）：全仓无任何源码消费 `fallback_base_model_routing` / `base_model_routing` / `use_for`。config.yaml 里那套 tiers 声明**完全不影响运行时**。真正生效的 fallback 链只有顶层 `fallback_providers`（list），用 `hermes_cli/fallback_config.py:get_fallback_chain` 读取。核对方法见 `skills/research/step-level-model-routing-2026/SKILL.md`。
 2. **`nvidia/llama-3.3-nemotron-super-49b-v1.5` returns `choices[].message.content` with no `role` field** — test scripts that assume the schema may print "(parse err)". Not a failure.
 3. **Wikipedia image URLs** don't pass NVIDIA's thumbnail size filter for vision models. Use a stable image host (e.g. `raw.githubusercontent.com/gradio-app/gradio/main/test/test_files/bus.png`) in tests.
 4. **Free-tier account** has per-model request limits. DeepSeek was 503'd during peak. Mix in Mistral / Nemotron for resilience.

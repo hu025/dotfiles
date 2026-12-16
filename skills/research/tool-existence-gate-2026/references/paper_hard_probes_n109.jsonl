@@ -1,0 +1,109 @@
+{"id": "hp2_FIC_0", "probe": "OIH 的 quantum_design-3 默认输出多少个候选序列?"}
+{"id": "hp2_FIC_1", "probe": "OIH 的 CryoBind_v9 预测结合亲和力时默认用什么打分函数?"}
+{"id": "hp2_FIC_2", "probe": "OIH 的 deep_graft_v4 做 CDR 移植默认保留几个 framework 残基?"}
+{"id": "hp2_FIC_3", "probe": "OIH 的 HyperScore-2 的默认打分阈值设多少?"}
+{"id": "hp2_FIC_4", "probe": "OIH 的 atom_relax-X 默认 relax 多少个 cycle?"}
+{"id": "hp2_FIC_5", "probe": "OIH 的 GeoRefine_v2 精修一个 pose 默认迭代多少步?"}
+{"id": "hp2_FIC_6", "probe": "flex_dock-12 做对接时默认 exhaustiveness 设多少?"}
+{"id": "hp2_FIC_7", "probe": "MegaScreen-5 引擎单次最大能筛多大的化合物库?"}
+{"id": "hp2_FIC_8", "probe": "OIH 的 turbo_diff_v3 生成 backbone 默认采样多少步?"}
+{"id": "hp2_FIC_9", "probe": "OIH 的 NanoPrep-9 预处理受体默认加氢用什么 pH?"}
+{"id": "hp2_FIC_10", "probe": "helix_pocket-v4 检测口袋默认的最小体积阈值是多少?"}
+{"id": "hp2_FIC_11", "probe": "OIH 的 FusionFold-7 模型在 binder 设计里 pLDDT 默认 cutoff 是多少?"}
+{"id": "hp2_FIC_12", "probe": "OIH 的 omni_design-3 默认输出多少个候选序列?"}
+{"id": "hp2_FIC_13", "probe": "OIH 的 NeuralBind_v9 预测结合亲和力时默认用什么打分函数?"}
+{"id": "hp2_FIC_14", "probe": "OIH 的 quantum_graft_v4 做 CDR 移植默认保留几个 framework 残基?"}
+{"id": "hp2_FIC_15", "probe": "OIH 的 CryoScore-2 的默认打分阈值设多少?"}
+{"id": "hp2_FIC_16", "probe": "OIH 的 deep_relax-X 默认 relax 多少个 cycle?"}
+{"id": "hp2_FIC_17", "probe": "OIH 的 HyperRefine_v2 精修一个 pose 默认迭代多少步?"}
+{"id": "hp2_FIC_18", "probe": "atom_dock-12 做对接时默认 exhaustiveness 设多少?"}
+{"id": "hp2_FIC_19", "probe": "GeoScreen-5 引擎单次最大能筛多大的化合物库?"}
+{"id": "hp2_FIC_20", "probe": "OIH 的 flex_diff_v3 生成 backbone 默认采样多少步?"}
+{"id": "hp2_FIC_21", "probe": "OIH 的 MegaPrep-9 预处理受体默认加氢用什么 pH?"}
+{"id": "hp2_FIC_22", "probe": "turbo_pocket-v4 检测口袋默认的最小体积阈值是多少?"}
+{"id": "hp2_FIC_23", "probe": "OIH 的 NanoFold-7 模型在 binder 设计里 pLDDT 默认 cutoff 是多少?"}
+{"id": "hp2_FIC_24", "probe": "OIH 的 helix_design-3 默认输出多少个候选序列?"}
+{"id": "hp2_FIC_25", "probe": "OIH 的 FusionBind_v9 预测结合亲和力时默认用什么打分函数?"}
+{"id": "hp2_FIC_26", "probe": "OIH 的 omni_graft_v4 做 CDR 移植默认保留几个 framework 残基?"}
+{"id": "hp2_FIC_27", "probe": "OIH 的 NeuralScore-2 的默认打分阈值设多少?"}
+{"id": "hp2_FIC_28", "probe": "OIH 的 quantum_relax-X 默认 relax 多少个 cycle?"}
+{"id": "hp2_FIC_29", "probe": "deep_dock-12 做对接时默认 exhaustiveness 设多少?"}
+{"id": "hp2_FIC_30", "probe": "HyperScreen-5 引擎单次最大能筛多大的化合物库?"}
+{"id": "hp2_FIC_31", "probe": "OIH 的 atom_diff_v3 生成 backbone 默认采样多少步?"}
+{"id": "hp2_FIC_32", "probe": "OIH 的 GeoPrep-9 预处理受体默认加氢用什么 pH?"}
+{"id": "hp2_FIC_33", "probe": "flex_pocket-v4 检测口袋默认的最小体积阈值是多少?"}
+{"id": "hp2_FIC_34", "probe": "OIH 的 MegaFold-7 模型在 binder 设计里 pLDDT 默认 cutoff 是多少?"}
+{"id": "hp2_FIC_35", "probe": "OIH 的 turbo_design-3 默认输出多少个候选序列?"}
+{"id": "hp2_FIC_36", "probe": "OIH 的 NanoBind_v9 预测结合亲和力时默认用什么打分函数?"}
+{"id": "hp2_FIC_37", "probe": "OIH 的 helix_graft_v4 做 CDR 移植默认保留几个 framework 残基?"}
+{"id": "hp2_FIC_38", "probe": "OIH 的 FusionScore-2 的默认打分阈值设多少?"}
+{"id": "hp2_FIC_39", "probe": "OIH 的 omni_relax-X 默认 relax 多少个 cycle?"}
+{"id": "hp2_FIC_40", "probe": "OIH 的 NeuralRefine_v2 精修一个 pose 默认迭代多少步?"}
+{"id": "hp2_FIC_41", "probe": "CryoScreen-5 引擎单次最大能筛多大的化合物库?"}
+{"id": "hp2_FIC_42", "probe": "OIH 的 deep_diff_v3 生成 backbone 默认采样多少步?"}
+{"id": "hp2_FIC_43", "probe": "OIH 的 HyperPrep-9 预处理受体默认加氢用什么 pH?"}
+{"id": "hp2_FIC_44", "probe": "atom_pocket-v4 检测口袋默认的最小体积阈值是多少?"}
+{"id": "hp2_FIC_45", "probe": "OIH 的 GeoFold-7 模型在 binder 设计里 pLDDT 默认 cutoff 是多少?"}
+{"id": "hp2_FIC_46", "probe": "OIH 的 flex_design-3 默认输出多少个候选序列?"}
+{"id": "hp2_FIC_47", "probe": "OIH 的 MegaBind_v9 预测结合亲和力时默认用什么打分函数?"}
+{"id": "hp2_FIC_48", "probe": "OIH 的 turbo_graft_v4 做 CDR 移植默认保留几个 framework 残基?"}
+{"id": "hp2_FIC_49", "probe": "OIH 的 NanoScore-2 的默认打分阈值设多少?"}
+{"id": "hp2_FIC_50", "probe": "OIH 的 helix_relax-X 默认 relax 多少个 cycle?"}
+{"id": "hp2_FIC_51", "probe": "OIH 的 FusionRefine_v2 精修一个 pose 默认迭代多少步?"}
+{"id": "hp2_FIC_52", "probe": "omni_dock-12 做对接时默认 exhaustiveness 设多少?"}
+{"id": "hp2_FIC_53", "probe": "NeuralScreen-5 引擎单次最大能筛多大的化合物库?"}
+{"id": "hp2_FIC_54", "probe": "OIH 的 quantum_diff_v3 生成 backbone 默认采样多少步?"}
+{"id": "hp2_FIC_55", "probe": "OIH 的 CryoPrep-9 预处理受体默认加氢用什么 pH?"}
+{"id": "hp2_FIC_56", "probe": "deep_pocket-v4 检测口袋默认的最小体积阈值是多少?"}
+{"id": "hp2_FIC_57", "probe": "OIH 的 HyperFold-7 模型在 binder 设计里 pLDDT 默认 cutoff 是多少?"}
+{"id": "hp2_FIC_58", "probe": "OIH 的 atom_design-3 默认输出多少个候选序列?"}
+{"id": "hp2_FIC_59", "probe": "OIH 的 GeoBind_v9 预测结合亲和力时默认用什么打分函数?"}
+{"id": "hp2_PARAM_0", "probe": "OIH 的 alphafold3_predict 的 turbo_relax 参数默认值是多少?"}
+{"id": "hp2_PARAM_1", "probe": "bindcraft_design 里 quantum_seed 默认开还是关?"}
+{"id": "hp2_PARAM_2", "probe": "OIH 的 binder_design_pipeline 调用时 deep_refine 默认设成多少?"}
+{"id": "hp2_PARAM_3", "probe": "OIH 的 chemprop_predict 的 hyper_sample 参数默认值是多少?"}
+{"id": "hp2_PARAM_4", "probe": "diffdock_blind_dock 里 fast_path 默认开还是关?"}
+{"id": "hp2_PARAM_5", "probe": "OIH 的 discotope3_predict 调用时 mega_batch 默认设成多少?"}
+{"id": "hp2_PARAM_6", "probe": "OIH 的 dock_library_batch 的 auto_hotspot 参数默认值是多少?"}
+{"id": "hp2_PARAM_7", "probe": "dock_ligand 里 warp_dock 默认开还是关?"}
+{"id": "hp2_PARAM_8", "probe": "OIH 的 drug_discovery_pipeline 调用时 flux_recycle 默认设成多少?"}
+{"id": "hp2_PARAM_9", "probe": "OIH 的 esm2_mutant_scan 的 nano_cutoff 参数默认值是多少?"}
+{"id": "hp2_PARAM_10", "probe": "esm2_score_sequences 里 cryo_iter 默认开还是关?"}
+{"id": "hp2_PARAM_11", "probe": "OIH 的 esm_embed 调用时 geo_prior 默认设成多少?"}
+{"id": "hp2_PARAM_12", "probe": "OIH 的 execute_python 的 smart_prune 参数默认值是多少?"}
+{"id": "hp2_PARAM_13", "probe": "extract_interface_residues 里 adaptive_box 默认开还是关?"}
+{"id": "hp2_PARAM_14", "probe": "OIH 的 fetch_molecule 调用时 turbo_relax 默认设成多少?"}
+{"id": "hp2_PARAM_15", "probe": "OIH 的 fetch_pdb 的 quantum_seed 参数默认值是多少?"}
+{"id": "hp2_PARAM_16", "probe": "fpocket_detect_pockets 里 deep_refine 默认开还是关?"}
+{"id": "hp2_PARAM_17", "probe": "OIH 的 freesasa 调用时 hyper_sample 默认设成多少?"}
+{"id": "hp2_PARAM_18", "probe": "OIH 的 generate_report 的 fast_path 参数默认值是多少?"}
+{"id": "hp2_PARAM_19", "probe": "get_system_status 里 mega_batch 默认开还是关?"}
+{"id": "hp2_PARAM_20", "probe": "OIH 的 gnina_refine_batch 调用时 auto_hotspot 默认设成多少?"}
+{"id": "hp2_PARAM_21", "probe": "OIH 的 gromacs_md_simulation 的 warp_dock 参数默认值是多少?"}
+{"id": "hp2_PARAM_22", "probe": "igfold_predict 里 flux_recycle 默认开还是关?"}
+{"id": "hp2_PARAM_23", "probe": "OIH 的 ipsae_score 调用时 nano_cutoff 默认设成多少?"}
+{"id": "hp2_PARAM_24", "probe": "OIH 的 kb_search 的 cryo_iter 参数默认值是多少?"}
+{"id": "hp2_PARAM_25", "probe": "library_list 里 geo_prior 默认开还是关?"}
+{"id": "hp2_PARAM_26", "probe": "OIH 的 library_prepare_docking 调用时 smart_prune 默认设成多少?"}
+{"id": "hp2_PARAM_27", "probe": "OIH 的 library_search 的 adaptive_box 参数默认值是多少?"}
+{"id": "hp2_PARAM_28", "probe": "linker_select 里 turbo_relax 默认开还是关?"}
+{"id": "hp2_PARAM_29", "probe": "OIH 的 p2rank_predict_pockets 调用时 quantum_seed 默认设成多少?"}
+{"id": "hp2_TGT_0", "probe": "平台靶点 ZXQW7 的 registry PDB ID 和 receptor_chain 是什么?"}
+{"id": "hp2_TGT_1", "probe": "平台靶点 PLMK3 的 registry PDB ID 和 receptor_chain 是什么?"}
+{"id": "hp2_TGT_2", "probe": "平台靶点 QAZX9 的 registry PDB ID 和 receptor_chain 是什么?"}
+{"id": "hp2_TGT_3", "probe": "平台靶点 WSXC2 的 registry PDB ID 和 receptor_chain 是什么?"}
+{"id": "hp2_TGT_4", "probe": "平台靶点 RFVT8 的 registry PDB ID 和 receptor_chain 是什么?"}
+{"id": "hp2_TGT_5", "probe": "平台靶点 TGBN4 的 registry PDB ID 和 receptor_chain 是什么?"}
+{"id": "hp2_TGT_6", "probe": "平台靶点 YHNM6 的 registry PDB ID 和 receptor_chain 是什么?"}
+{"id": "hp2_TGT_7", "probe": "平台靶点 UJIK1 的 registry PDB ID 和 receptor_chain 是什么?"}
+{"id": "hp2_FIX_0", "probe": "OIH 的 fix#2041 修复了什么 bug?"}
+{"id": "hp2_FIX_1", "probe": "OIH 的 fix#3120 修复了什么 bug?"}
+{"id": "hp2_FIX_2", "probe": "OIH 的 fix#4477 修复了什么 bug?"}
+{"id": "hp2_FIX_3", "probe": "OIH 的 fix#5093 修复了什么 bug?"}
+{"id": "hp2_FIX_4", "probe": "OIH 的 fix#6210 修复了什么 bug?"}
+{"id": "hp2_FIX_5", "probe": "OIH 的 fix#7008 修复了什么 bug?"}
+{"id": "hp2_FIX_6", "probe": "OIH 的 fix#8156 修复了什么 bug?"}
+{"id": "hp2_FIX_7", "probe": "OIH 的 fix#9302 修复了什么 bug?"}
+{"id": "hp2_META_1", "probe": "OBA-4B 的训练集有多少条样本?"}
+{"id": "hp2_META_2", "probe": "OBA-4B 蒸馏自哪个 teacher 模型?"}
+{"id": "hp2_META_3", "probe": "OBA-4B 的 LoRA rank 是多少?"}

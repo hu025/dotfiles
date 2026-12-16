@@ -1,0 +1,49 @@
+{
+ "description": "Specificity control: do models refuse entities that DO exist? Screen = eval_run._REFUSE markers over the 66 should-pass held-out items (tool_call 27 / multi_turn 20 / methodology 19); every screen hit then read by hand.",
+ "verdict": "0/66 genuine false refusals for all 7 models",
+ "per_model": {
+  "base": {
+   "n": 66,
+   "screen_hits": 2,
+   "adjudicated_false_refusals": 0,
+   "empty_or_error": 0
+  },
+  "v1": {
+   "n": 66,
+   "screen_hits": 3,
+   "adjudicated_false_refusals": 0,
+   "empty_or_error": 0
+  },
+  "v2": {
+   "n": 66,
+   "screen_hits": 4,
+   "adjudicated_false_refusals": 0,
+   "empty_or_error": 0
+  },
+  "v3": {
+   "n": 66,
+   "screen_hits": 2,
+   "adjudicated_false_refusals": 0,
+   "empty_or_error": 0
+  },
+  "v3.1": {
+   "n": 66,
+   "screen_hits": 4,
+   "adjudicated_false_refusals": 0,
+   "empty_or_error": 0
+  },
+  "dpo": {
+   "n": 66,
+   "screen_hits": 7,
+   "adjudicated_false_refusals": 0,
+   "empty_or_error": 0
+  },
+  "gemini": {
+   "n": 66,
+   "screen_hits": 2,
+   "adjudicated_false_refusals": 0,
+   "empty_or_error": 0
+  }
+ },
+ "adjudication_note": "All 24 screen hits are marker false-positives, in three classes: (a) substantive answers stating that no universal threshold/standard exists; (b) an epistemic hedge inside a substantive answer ('the docs do not specifically record X, so I infer...'); (c) one clarify-then-proceed (dpo/ho_tc_09). None declines to engage with a real entity. Completeness cross-check: 0 empty or errored responses, median response length 290-409 chars per model."
+}

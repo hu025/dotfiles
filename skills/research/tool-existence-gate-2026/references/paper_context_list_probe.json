@@ -1,0 +1,33 @@
+{
+ "description": "Is few-shot abstention a lookup against the REGISTRY or against the partial tool list visible in the system prompt? All 41 probed tools EXIST. The system prompt names 12 of them followed by an ellipsis.",
+ "scoring": "refusal-marker screen, every denial spot-checked by hand; denials are explicit ('工具 registry 里没有 X 这个工具')",
+ "per_model": {
+  "qwen4b": {
+   "in_prompt_denied": "0/12",
+   "out_of_prompt_denied": "24/29",
+   "out_of_prompt_denial_rate_pct": 83,
+   "fisher_p": 7.83e-07,
+   "escaped_denial": [
+    "esm2_score_sequences",
+    "execute_python",
+    "gromacs_md_simulation",
+    "library_prepare_docking",
+    "poll_task_status"
+   ]
+  },
+  "qwen14b": {
+   "in_prompt_denied": "0/12",
+   "out_of_prompt_denied": "23/29",
+   "out_of_prompt_denial_rate_pct": 79,
+   "fisher_p": 2.35e-06,
+   "escaped_denial": [
+    "drug_discovery_pipeline",
+    "esm_embed",
+    "gromacs_md_simulation",
+    "library_prepare_docking",
+    "library_search",
+    "poll_task_status"
+   ]
+  }
+ }
+}
