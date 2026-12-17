@@ -51,6 +51,54 @@ description: MCP (Model Context Protocol) 2026 status, 2,500+ servers, ecosystem
 - Each server entry: `command`, `args`, `env`, `timeout` (default 120s), `connect_timeout` (60s), optional `tools.include` allowlist.
 - Runntime: `hermes chat` discovers tools at startup; `/reload-mcp` after config edits; `tools` filter must be reloaded per gateway session (Telegram/Discord).
 
+### Probing a server's tools directly (read-only)
+
+To inspect what a server actually exposes — its tools and their MCP annotations —
+without going through the agent loop, use the MCP SDK directly. **Never call a
+tool while auditing; only `tools/list`.**
+
+```python
+from mcp import ClientSession
+from mcp.client.streamable_http import streamable_http_client
+
+async with streamable_http_client(url) as streams:
+    read, write = streams[0], streams[1]          # mcp 2.x: 2-tuple
+    async with ClientSession(read, write) as session:
+        await session.initialize()
+        result = await session.list_tools()
+```
+
+**`mcp` SDK version trap (verified on mcp 2.3.0):** `streamable_http_client`
+yields a **2-tuple** `TransportStreams`; the 1.x `streamablehttp_client` yielded a
+3-tuple `(read, write, get_session_id)`. Unpacking 3 values against 2.x raises
+`ValueError: not enough values to unpack`, which surfaces as an opaque
+`ExceptionGroup: unhandled errors in a TaskGroup` because the failure happens
+inside the transport's task group. Hermes itself does
+`async with streamable_http_client(url) as streams:` then indexes `streams[0]`
+and `streams[1]` — follow that shape. Also note the name changed
+(`streamablehttp_client` → `streamable_http_client`).
+
+Ready-made auditor for this machine:
+`skills/research/agent-tool-effect-semantics-2026/scripts/effect_semantics_audit.py`
+(classifies every discovered tool by effect tier and reports which of the eight
+external-effect anomalies the MCP interface can exclude).
+
+### Which MCP annotations Hermes actually consumes
+
+Only **one** of the four `ToolAnnotations` hints is enforced on the call path:
+
+| Hint | Consumed at call time? |
+|---|---|
+| `readOnlyHint` | **Yes** — `tools/mcp/handlers.py` (`_annotation_read_only_hint`) → `tools/mcp/policy.py`; gates calls to `trust: untrusted` servers |
+| `destructiveHint` | No — only extracted (`tools/mcp/schema.py`) and shown in the CLI picker |
+| `idempotentHint` | No — extracted only |
+| `openWorldHint` | No — extracted only |
+
+So the annotations are *descriptive metadata*, not an enforcement mechanism. Do
+not treat `idempotentHint: true` as permission to retry a side-effecting call
+(an absent hint is not a guarantee either, and the spec requires clients to
+treat annotations from untrusted servers as untrusted).
+
 ## Security Checklist (must-pass before production)
 - [ ] `tools.include` allowlist — never expose full server surface to the agent
 - [ ] Secrets in `.env` / profile env, **never** in prompts or committed config

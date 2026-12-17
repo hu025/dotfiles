@@ -131,6 +131,31 @@ class BehavioralContract:
 - [ ] 异议是否以合作方式表达？
 - [ ] 改进是否有外部验证？（测试/用户确认）
 
+### 记录台账的调用约定（写 `agent_core.py` 前后都要看）
+
+`agent_core.py learning` / `improve` 的位置参数收的是**文本本身**，不是文件路径。
+传路径会把路径当成学习内容写进 `logs/learning_<date>.json`，**且退出码仍是 0**——
+即静默写入垃圾记录而不报错。
+
+- 正确：`agent_core.py learning "<完整内容>" "<来源>" "<结果>" "<证据>"`
+- 错误：`agent_core.py learning /tmp/xxx.txt ...` → 台账里留下的是 `/tmp/xxx.txt`
+
+其它已验证的坑：
+
+- **CLI 的位置参数是 4 个**：`learning <what> [source] [outcome] [provenance]`。
+  第 4 个 `provenance` 是证据指针，漏掉它就丢了可溯源性。
+  `improve` 则是 3 个：`improve <area> <what> [result]`。
+- **中文长文本必须走 argv 数组，不要拼 shell 字符串**。`bash -c` 里带全角标点和
+  空格的长串会触发 `寻找匹配的 '"' 时遇到了未预期的 EOF`。
+  用 Python `subprocess.run([...])` 传 list 参数即可完全绕开引号问题。
+- **写完必须回读验证**：`json.load` 打开 `logs/learning_<date>.json`，检查
+  条目 `what` 字段的长度与开头，确认写进去的是正文而不是路径。
+  清理误写时按 `what`/`area` 以 `.txt` 结尾精确过滤，**先备份再改**，
+  不要整份覆盖（当天台账里还有前几轮的记录）。
+- **队列文件 `research_queue.json` 含裸控制字符**，`json.loads` 必须传
+  `strict=False`；它有两个列表 `topics` 与 `new_entries`，新主题按历史惯例进
+  `new_entries`。`research_loop.py` 每 2 小时重写该文件，改前先备份。
+
 ---
 
 ## 相关资源
