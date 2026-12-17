@@ -3,7 +3,7 @@ name: memory-poisoning-repair-2026
 description: Use when auditing or cleaning agent long-term memory poisoning — MemSurgeon alarm-driven repair, zero-width marker backdoors, OWASP Agent Memory Guard, and the Hermes write-path gaps.
 metadata:
   type: research
-  created: 2026-12-16
+  created: "2026-12-16"
   sources:
     - arXiv:2612.13381 MemSurgeon
     - arXiv:2612.06851 Asynchronous Agentic Poisoning

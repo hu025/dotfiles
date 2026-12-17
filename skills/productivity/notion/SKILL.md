@@ -11,7 +11,7 @@ metadata:
   hermes:
     tags: [Notion, Productivity, Notes, Database, API, CLI, Workers, Custom Agents, Agent SDK]
     homepage: https://developers.notion.com
-  research: 2026-09-11
+  research: "2026-09-11"
 ---
 
 # Notion

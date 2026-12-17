@@ -3,7 +3,7 @@ name: agent-identity-delegated-auth-2026
 description: Use when designing per-agent identity, delegated authority, or scoped tokens for AI agents. Covers intersection-of-permissions, session-scoped credentials, delegation chain attenuation, audit receipts, and 5 IETF/MCP drafts.
 metadata:
   type: research
-  created: 2026-12-17
+  created: "2026-12-17"
   source: IETF drafts (Pandey / Mishra / Singla / Asor / Rosenberg) + MCP 2026-07-28 spec
   license: CC-BY-4.0 (notes only — no code copied)
 ---

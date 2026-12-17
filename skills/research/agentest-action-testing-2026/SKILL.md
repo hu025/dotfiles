@@ -3,7 +3,7 @@ name: agentest-action-testing-2026
 description: Use when testing whether an LLM agent actually did what it claimed - side-effect/state assertions instead of reply-text grading, offline deterministic rules over OTel GenAI traces.
 metadata:
   type: research
-  created: 2026-12-16
+  created: "2026-12-16"
   source: arXiv:2612.11767 + github.com/srpadmanabhuni/agentest v3.10.0
   license: Apache-2.0 (runner) / CC-BY-4.0 (checklist)
 ---
