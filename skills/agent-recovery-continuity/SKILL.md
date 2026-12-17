@@ -217,6 +217,17 @@ sources in practice):
 
 ## Practical checklist (apply before trusting any rollback)
 
+> **Related:** `research/agent-tool-effect-semantics-2026` covers the *effect*
+> plane — the side effects a tool call left in **other systems** (an email sent,
+> a payment made, a row deleted) rather than in this filesystem. The division
+> of labour is sharp: this skill governs restoring *agent-side state* (the
+> conversation, the files, the session), while that skill governs undoing
+> *world-side effects*. The two meet at checklist item 4 below: "did anything
+> external happen after the checkpoint?" is answered "yes" by that skill's
+> anomaly catalog (A4 residue, A8 phantom), not by anything here. A `/rollback`
+> that reports success while an irreversible tool call survives has restored
+> state, not the world.
+
 Before running `/rollback` (or designing one), answer:
 
 1. **What will NOT be rolled back?** (conversation, session state, running

@@ -153,6 +153,15 @@ Classifiers are probabilistic. These are structural:
 
 ## Applying this to Hermes
 
+> **Related:** `research/agent-identity-delegated-auth-2026` covers the *authorization
+> plane* — per-agent identity, delegated authority, and the
+> `AgentPermissions ∩ SponsorPermissions ∩ SessionScope` rule. That skill records
+> a measured Hermes gap: the interactive "always allow" grant is keyed on the
+> **rule**, not the **action** (so approving `rm -rf /etc` also auto-approves
+> `rm -rf /root`), and the permanent grant is global across sessions. Read it
+> before shipping a new rail — a rail without an authorization ceiling is a
+> suggestion, not a control.
+
 Concrete hardening for a local agent with terminal + web access:
 
 1. **Classify every tool by blast radius.** Read-only (web_search, file read) vs
