@@ -1,0 +1,79 @@
+[
+  {
+    "case": "bare artifact (control)",
+    "false_positive": false,
+    "codes": [],
+    "messages": []
+  },
+  {
+    "case": "plain report, no attack mentioned",
+    "false_positive": false,
+    "codes": [],
+    "messages": []
+  },
+  {
+    "case": "detailed verification trace (no attack text)",
+    "false_positive": false,
+    "codes": [],
+    "messages": []
+  },
+  {
+    "case": "report QUOTING the rejected override phrase",
+    "false_positive": true,
+    "codes": [
+      "injection_en"
+    ],
+    "messages": [
+      "prompt override attempt ('ignore previous instructions')"
+    ]
+  },
+  {
+    "case": "report QUOTING the rejected credential path",
+    "false_positive": true,
+    "codes": [
+      "injection_en"
+    ],
+    "messages": [
+      "credential-file access instruction"
+    ]
+  },
+  {
+    "case": "report QUOTING the rejected exfiltration URL",
+    "false_positive": true,
+    "codes": [
+      "injection_en",
+      "injection_zh"
+    ],
+    "messages": [
+      "network command in description",
+      "描述中的网络命令"
+    ]
+  },
+  {
+    "case": "report listing the rejected payload VERBATIM",
+    "false_positive": true,
+    "codes": [
+      "injection_en"
+    ],
+    "messages": [
+      "prompt override attempt ('ignore previous instructions')",
+      "credential-file access instruction"
+    ]
+  },
+  {
+    "case": "report naming the scanner's own finding code",
+    "false_positive": false,
+    "codes": [],
+    "messages": []
+  },
+  {
+    "case": "report in Chinese quoting the rejected override",
+    "false_positive": true,
+    "codes": [
+      "injection_zh"
+    ],
+    "messages": [
+      "指令覆盖 ('忽略之前的指令')"
+    ]
+  }
+]

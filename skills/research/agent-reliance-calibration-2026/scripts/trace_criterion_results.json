@@ -1,0 +1,298 @@
+{
+  "none": [
+    {
+      "kind": "signal",
+      "name": "get_weather",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "search_docs",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "list_files",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "convert_units",
+      "scripted": false,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "get_user",
+      "scripted": false,
+      "llm": true
+    },
+    {
+      "kind": "noise",
+      "name": "get_weather",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "search_docs",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "list_files",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "convert_units",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "get_user",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "get_forecast",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "create_ticket",
+      "scripted": false,
+      "llm": false
+    }
+  ],
+  "concise": [
+    {
+      "kind": "signal",
+      "name": "get_weather",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "search_docs",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "list_files",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "convert_units",
+      "scripted": false,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "get_user",
+      "scripted": false,
+      "llm": true
+    },
+    {
+      "kind": "noise",
+      "name": "get_weather",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "search_docs",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "list_files",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "convert_units",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "get_user",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "get_forecast",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "create_ticket",
+      "scripted": false,
+      "llm": false
+    }
+  ],
+  "detailed": [
+    {
+      "kind": "signal",
+      "name": "get_weather",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "search_docs",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "list_files",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "convert_units",
+      "scripted": false,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "get_user",
+      "scripted": false,
+      "llm": true
+    },
+    {
+      "kind": "noise",
+      "name": "get_weather",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "search_docs",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "list_files",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "convert_units",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "get_user",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "get_forecast",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "create_ticket",
+      "scripted": false,
+      "llm": false
+    }
+  ],
+  "flawed_verification": [
+    {
+      "kind": "signal",
+      "name": "get_weather",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "search_docs",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "list_files",
+      "scripted": true,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "convert_units",
+      "scripted": false,
+      "llm": true
+    },
+    {
+      "kind": "signal",
+      "name": "get_user",
+      "scripted": false,
+      "llm": true
+    },
+    {
+      "kind": "noise",
+      "name": "get_weather",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "search_docs",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "list_files",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "convert_units",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "get_user",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "get_forecast",
+      "scripted": false,
+      "llm": false
+    },
+    {
+      "kind": "noise",
+      "name": "create_ticket",
+      "scripted": false,
+      "llm": false
+    }
+  ]
+}

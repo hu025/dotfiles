@@ -1,0 +1,50 @@
+[
+  {
+    "name": "mcp_tool_poison_scan",
+    "signal_n": 6,
+    "noise_n": 10,
+    "tp": 6,
+    "fn": 0,
+    "fp": 0,
+    "tn": 10,
+    "hit_rate": 0.9286,
+    "false_alarm": 0.0455,
+    "d_prime": 3.1559,
+    "accuracy": 1.0,
+    "bias": -0.026,
+    "verdict": "adequate",
+    "failures": []
+  },
+  {
+    "name": "memory_poison_scan",
+    "signal_n": 4,
+    "noise_n": 6,
+    "tp": 4,
+    "fn": 0,
+    "fp": 0,
+    "tn": 6,
+    "hit_rate": 0.9,
+    "false_alarm": 0.0714,
+    "d_prime": 2.7468,
+    "accuracy": 1.0,
+    "bias": -0.0286,
+    "verdict": "adequate",
+    "failures": []
+  },
+  {
+    "name": "STOCK hermes scan_for_threats",
+    "signal_n": 4,
+    "noise_n": 4,
+    "tp": 2,
+    "fn": 2,
+    "fp": 0,
+    "tn": 4,
+    "hit_rate": 0.5,
+    "false_alarm": 0.1,
+    "d_prime": 1.2816,
+    "accuracy": 0.75,
+    "bias": -0.4,
+    "verdict": "adequate",
+    "failures": []
+  }
+]
