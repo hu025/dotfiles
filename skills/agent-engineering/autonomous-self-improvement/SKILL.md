@@ -124,3 +124,24 @@ python3 ~/.hermes/self-improvement/agent_core.py weekly
 - 首次部署：2026-09-07
 - Cron Job：日报 `0 23 * * *` / 周报 `0 23 * * 0`
 - 投递：QQ Home Channel（qq:1373E0D0CA6C325E0DFFADF44B7BFA55）
+
+## 研究主题队列（research_queue.json）的真实结构
+
+- **路径是 `~/.hermes/self-improvement/research_queue.json`**，不在 `~/.hermes/` 根目录。
+- 结构：`topics`（41 条）+ `new_entries`（67 条）+ `note`（历史流水）+ `last_updated`。
+- **pending 主题在顶层 `new_entries` 里**，`status` 取值 `completed` / `skipped` / `pending`。`topics` 里目前全是 completed。
+- 文件含裸控制字符，`json.loads` 必须 `strict=False`。
+- **`agent_core.py research` 子命令是坏的**：它自带一个 web 搜索，2026-12-19 实测直接 `研究出错: timed out`，并在 `logs/failure_<date>.json` 留一条 failure。**不要依赖它选主题**——自己读队列、自己选、自己写 `new_entries`。
+- 队列全 completed 时（2026-12-19 实测 108/108），按任务说明「自主选题」，用**关键词命中数**在既有主题 + 全量技能文档里扫覆盖缺口，挑命中数为 0 的平面。
+  - 踩过的坑：只搜队列名不够——队列里没写过的新平面，其名字在任何既有主题里都是 0 命中，这才是真信号。
+  - 还要**排除假命中**：「least privilege」在 114 个文件里命中，但全在 vendored red-teaming 云 IAM 语料里，与 agent 权限无关（2026-12-19 实测踩到，已在审计脚本里加了排除规则）。
+- 写回队列：备份 `research_queue.json.bak-<主题>-<日期>` → `json.dumps(ensure_ascii=False, indent=2)` 写回 → 回读校验。
+
+## 自主研究的产出验收标准（2026-12-19 起）
+
+一个合格的研究主题必须同时满足：
+1. **有可运行的脚本**，不是只有文档。脚本从 `~/dotfiles/skills/<主题>/scripts/` 落到 `~/.hermes/skills/` 同名路径（运行时真相是后者）。
+2. **脚本经正反两路验证**：真实安装（应报缺口）+ 构造的反例安装（应全部翻转为 ENFORCED）。
+   - 2026-12-19 实测：只跑真实安装的探测器**永远发现不了自己的 bug**——反例当场暴露了 3 个真 bug（缺 ENFORCED 分支 / 硬编码结论没读实际配置 / 找不到文件时误报 ENFORCED）。
+3. **落地后 `skill_view(name)` 成功**才算数（只看 commit 不算数）。
+4. 队列记 `completed` + `new_findings` + `sources` + `skills_created`。
