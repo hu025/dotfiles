@@ -2,21 +2,69 @@
 # sync-skills — 从 dotfiles 同步 skills 到 ~/.hermes/skills/
 # 用法: ./bin/sync-skills [category]
 # 不带参数 = 同步所有
+#
+# ★ 安全约束（2026-12-18 加入）：
+#   `cp -a` 是覆盖式写入。live 侧独有的内容（用 skill_manage 直接改的、
+#   从上游补的段落）在 dotfiles 没有对应副本时会被**静默删除**。
+#   实测有 30 个 skill 处于这个状态（fanqie-author-ops 差 625 行、
+#   hermes-update-survives-local-changes 差 525 行、minimax-full 差 142 行…）。
+#   所以覆盖前先做差异检查：live 有而 dotfiles 没有的行 → 先备份再合并，
+#   **绝不无声丢弃**。
 
 HERMES_DIR="${HERMES_DIR:-$HOME/.hermes/skills}"
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
+BACKUP_DIR="${BACKUP_DIR:-$HOME/.hermes/skill-sync-backups}"
 
 SYNC_COUNT=0
+RESCUED=0
+
+# 只保留「live 独有、dotfiles 没有」的行，追加到 dotfiles 副本尾部。
+# 幂等：同一段内容已在 dotfiles 里时不会重复追加。
+rescue_live_only() {
+    local src="$1" dst="$2" name="$3"
+    local only_live
+    # 只看文本差异中「仅存在于 live」的行（diff 输出以 '>' 开头）
+    only_live=$(diff "$src/SKILL.md" "$dst/SKILL.md" 2>/dev/null | grep '^>' | sed 's/^> //')
+    [ -z "$only_live" ] && return 0
+
+    # 已在 dotfiles 里出现过的行就不重复救
+    local need=""
+    while IFS= read -r line; do
+        [ -z "$line" ] && continue
+        if ! grep -qxF "$line" "$src/SKILL.md" 2>/dev/null; then
+            need+="$line"$'\n'
+        fi
+    done <<< "$only_live"
+    [ -z "$need" ] && return 0
+
+    local stamp
+    stamp=$(date +%Y%m%d_%H%M%S)
+    mkdir -p "$BACKUP_DIR/$name"
+    cp -a "$dst/SKILL.md" "$BACKUP_DIR/$name/SKILL.md.$stamp" 2>/dev/null
+
+    {
+        echo ""
+        echo "<!-- rescued-from-live $stamp: live 独有内容，dotfiles 缺失 -->"
+        printf '%s' "$need"
+    } >> "$src/SKILL.md"
+
+    echo "  ⚠ $name: 救回 live 独有内容 $(printf '%s' "$need" | grep -c . ) 行 → 备份在 $BACKUP_DIR/$name/"
+    RESCUED=$((RESCUED+1))
+}
 
 if [ -z "$1" ]; then
     # 同步所有分类
-    for cat in ~/dotfiles/skills/*/; do
+    for cat in "$DOTFILES_DIR"/skills/*/; do
         name=$(basename "$cat")
         src="$DOTFILES_DIR/skills/$name"
         dst="$HERMES_DIR/$name"
         if [ -d "$src" ]; then
             # 检查是否有更新
             if [ ! -d "$dst" ] || [ "$(find "$src" -name '*.md' -newer "$dst" 2>/dev/null | head -1)" ]; then
+                # 覆盖前先救回 live 独有内容
+                if [ -f "$src/SKILL.md" ] && [ -f "$dst/SKILL.md" ]; then
+                    rescue_live_only "$src" "$dst" "$name"
+                fi
                 # 用 rsync 语义就地覆盖：`cp -r $src $dst` 在 dst 已存在时会变成
                 # $dst/<name>/（多套一层），历史上 skills 里 32 组 X/X 重复就是这么来的
                 mkdir -p "$dst" && cp -a "$src/." "$dst/" && echo "✓ $name"
@@ -30,6 +78,9 @@ else
     dst="$HERMES_DIR/$1"
     if [ -d "$src" ]; then
         # 同上：就地覆盖，避免 cp -r 生成 $dst/<name>/ 双层目录
+        if [ -f "$src/SKILL.md" ] && [ -f "$dst/SKILL.md" ]; then
+            rescue_live_only "$src" "$dst" "$1"
+        fi
         mkdir -p "$dst" && cp -a "$src/." "$dst/" && echo "✓ $1 synced"
         SYNC_COUNT=1
     else
@@ -40,3 +91,6 @@ fi
 
 echo "---"
 echo "Synced: $SYNC_COUNT categories"
+if [ "$RESCUED" -gt 0 ]; then
+    echo "Rescued live-only content in $RESCUED skill(s) — 记得 commit dotfiles"
+fi

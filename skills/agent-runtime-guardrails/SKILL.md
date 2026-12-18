@@ -44,7 +44,7 @@ Two principles recur in every recent paper and vendor guide:
    reasoning context *is* the security boundary. Anything crossing it from
    outside must be labeled, sanitized, or sandboxed.
 
-## Indirect injection: three channels
+## Indirect injection: four channels
 
 Tool output is concatenated into conversation history as **trusted observations**.
 That is the fundamental flaw. Adversaries exploit it via:
@@ -55,6 +55,16 @@ That is the fundamental flaw. Adversaries exploit it via:
    at registration time, steering tool selection before any call happens.
 3. **Skill file injection** — adversarial instructions semantically woven into
    legitimate behavioral guidance in public skill repos.
+4. **Clarification-channel injection** (2026-12-18, `research/agent-clarification-policy`) —
+   adversarial instructions in the user's answer to an agent-initiated
+   clarification. ASPI (arXiv:2605.17324) measures this as the **strongest** of
+   the four: attack success rises from 1.8%→34.0% (o3) and 2.2%→35.7%
+   (Gemini-3-Flash) when the same attack moves from execution state to
+   clarification state, because the agent *solicited* the reply and treats it
+   as task-critical. Unlike channels 1–3 this one is **not** mitigated by
+   treating tool output as untrusted: the reply arrives as a bare tool result
+   with no delimiter and no scan. See the audit script
+   `~/.hermes/self-improvement/scripts/clarify_channel_audit.py`.
 
 Memory/RAG indexes are a **persistent** attack surface: one poisoning affects
 every future session.

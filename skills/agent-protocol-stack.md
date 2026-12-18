@@ -118,10 +118,29 @@ triggers:
 
 ### Layer 5: 支付层
 
-**状态**：萌芽期，各方提出方案，尚未收敛
+**状态**：**已收敛成四层分层体系**（2026-04 → 2026-12）
 
-- **用例**：机器原生微支付、API按调用付费、Agent服务结算
-- **相关项目**：Vellum Natural payments plugin（`vellum-ai/natural`）
+> ⚠️ 本节 2025 年写的是「萌芽期，尚未收敛」，**已过时**。完整内容见
+> `research/agent-payment-protocols-2026`（含 x402 v2 规范细节、AP2 威胁模型、AIVSS 打分口径）。
+
+四者**不竞争，是分层的**：
+
+| 层 | 协议 | 回答的问题 | 归属/状态 |
+|---|---|---|---|
+| 授权 | **AP2** | 这个 agent 有权花这笔钱吗 | Google → 2026-04-28 捐给 FIDO，v0.2 |
+| 结账 | **ACP** | agent 怎么走完购物结账流程 | OpenAI + Stripe，2026-02 Instant Checkout 上线 |
+| 清算 | **x402** | 钱怎么动（链上，按调用） | Coinbase → 2026-04 Linux Foundation x402 Foundation |
+| 清算 | **MPP** | 钱怎么动（session 流式微付，多轨道） | Stripe + Tempo，2026-03-18，已提交 IETF |
+
+- **x402 v2**（2025-12-09）：激活 HTTP 402，三 header（`PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` /
+  `PAYMENT-RESPONSE`），5 个 scheme（`exact` / `upto` / `batch-settlement` / `auth-capture` / `exact_gasfree`），
+  3 种 payment flow（`authorization` 默认 / `upfront` / `escrow`）。发现走
+  `GET /discovery/resources` + DNS/well-known（IETF draft）。
+- **MPP 向后兼容 x402**：`mppx` 可在同一 endpoint 同时接受两种凭证，**采用 MPP 不必排除 x402 客户端**。
+- **生产落地**：AWS Bedrock AgentCore payments（2026-08 GA）、Cloudflare Monetization Gateway（2026-09 beta）、
+  Cloudflare Agents SDK（`withX402Client` / `paidTool`）。
+- ★ **最重要的一条**：**这四个协议都不决定 agent 最多能花多少**——上限在钱包层。
+  「签名有效」也**不等于**「用户意图被满足」（见 `research/agent-payment-protocols-2026` §4.2）。
 
 ---
 
@@ -155,10 +174,15 @@ triggers:
 2025年4月 A2A发布（Google + 合作伙伴）
 2025年中  机构化阶段：A2A→Linux Foundation；OSI启动；支付标准萌芽
 2025年末  企业从试点转向部署
-2026年1月 OSI v1.0发布（Apache 2.0）
-2026年2月 WebMCP Chrome Canary预览（W3C）
-2026年4-6月 A2A v1.0 GA；150+生产组织
-2026年8月 A2A迁入Agentic AI Foundation
+2025年5月 x402发布（Coinbase）
+2026年1月 OSI v1.0发布（Apache 2.0）；MCP Apps扩展发布
+2026年2月 WebMCP Chrome Canary预览（W3C）；ACP/Instant Checkout上线（OpenAI+Stripe）
+2026年3月 MPP发布（Stripe+Tempo，随Tempo主网）
+2026年4月 x402 Foundation成立（Linux Foundation，Coinbase贡献协议）
+2026年4-6月 A2A v1.0 GA；150+生产组织；AP2 v0.2发布并捐赠FIDO
+2026年8月 A2A迁入Agentic AI Foundation；AWS AgentCore payments GA
+2026年9-10月 x402 Foundation正式运转（40成员）；Cloudflare Monetization Gateway beta
+2026年12月 支付层四协议（AP2/ACP/x402/MPP）全面进入生产部署
 ```
 
 ---
