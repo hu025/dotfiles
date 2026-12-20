@@ -100,6 +100,23 @@ python3 ~/.hermes/self-improvement/agent_core.py weekly
 4. 如果需要 → 询问用户或给用户选项
 5. 升级后让用户实际跑一段时间，**主动询问是否回退**
 
+## 周报「Cron 真实异常产物」必须按根因分类（2026-12-20 实测）
+
+周报里的 **Cron 真实异常产物** 计数来自 `_collect_today_activity` → `_has_real_error()`，
+它只判「Response 段之后是否有独占一行的 CRON_FAILURE / Traceback / *Error:」，
+**不区分根因**。直接报「本周 N 份异常」会误导优化优先级。
+
+2026-12-20 实测复现 19 份产物，根因分布：
+| 根因 | 份数 | 是不是 agent 故障 | 处置 |
+|---|---|---|---|
+| `GatewayUnavailableError: Gateway draining: service_draining` | 12 (63%) | **不是** — gateway 重启/升级窗口内的正常排队 | 不用优化，升级窗口内属预期 |
+| `RuntimeError: HTTP 429 ... (2067)` MiniMax 配额耗尽 | 4 (21%) | 不是 — 上游配额 | 熔断器职责，不是 agent 层 |
+| 真实部分交付（工具调用上限 / 未达门槛） | 3 (16%) | **是** | 这才是要修的 |
+
+分类脚本：`import agent_core; agent_core._has_real_error(txt)` 复现判定，
+再按上表关键词分桶；`~/.hermes/cron/output/<job_id>/<date>*.md` 是唯一事实源。
+**注意标准 prompt 模板自带 `[CRON_FAILURE]` 字面量**，全文 grep 会 100% 假阳性。
+
 ## 每日日报要点
 
 自动生成，内容含：
