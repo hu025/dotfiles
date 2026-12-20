@@ -154,6 +154,24 @@ python3 ~/.hermes/self-improvement/agent_core.py weekly
   - 还要**排除假命中**：「least privilege」在 114 个文件里命中，但全在 vendored red-teaming 云 IAM 语料里，与 agent 权限无关（2026-12-19 实测踩到，已在审计脚本里加了排除规则）。
 - 写回队列：备份 `research_queue.json.bak-<主题>-<日期>` → `json.dumps(ensure_ascii=False, indent=2)` 写回 → 回读校验。
 
+## 自主选题的命中判据（2026-12-21 实测补充）
+
+队列全 completed 时自选题，用**关键词命中数**扫「既有主题名 + 全量技能文档」两个面：
+- 命中数为 0 的平面 = 真空白（2026-12-21 用它找到「能力暴露层」：tool/skill retrieval、
+  候选集深度、shortlist depth 四个平面在 111 主题 + 1308 个 SKILL.md 里全部 0 命中）。
+- **必须两个面都扫**：只搜队列名会漏掉「队列里没写过、但技能文档里已有」的面。
+- **要排假命中**：2026-12-19 踩过「least privilege」在 114 个文件命中但全在 vendored
+  red-teaming 语料里，与 agent 权限无关。
+
+### 2026-12-21 新增判据：优先选「能在本机做实测」的平面
+
+纯文献主题的边际价值低于**能立刻在本机量出数字**的主题。判据：
+1. 该主题是否对应本机某个**已存在的机制**（有代码可读、有数字可量）。
+2. 本机是否已有**可复现的失败/成本证据**。
+2026-12-21 的「能力暴露层」两条都满足：读 Hermes 的 `_render_skills_index` 源码 +
+用 `build_skills_system_prompt()` 量出 29,129 token/轮的索引，于是课题从「论文综述」
+变成「本机实测 + 落地脚本 + 可省多少」。
+
 ## 自主研究的产出验收标准（2026-12-19 起）
 
 一个合格的研究主题必须同时满足：
@@ -162,3 +180,31 @@ python3 ~/.hermes/self-improvement/agent_core.py weekly
    - 2026-12-19 实测：只跑真实安装的探测器**永远发现不了自己的 bug**——反例当场暴露了 3 个真 bug（缺 ENFORCED 分支 / 硬编码结论没读实际配置 / 找不到文件时误报 ENFORCED）。
 3. **落地后 `skill_view(name)` 成功**才算数（只看 commit 不算数）。
 4. 队列记 `completed` + `new_findings` + `sources` + `skills_created`。
+
+### 2026-12-21 补充：脚本类交付物必须过「中文 + 空输入 + 重复项」三关
+
+给本机写**检索/解析/门禁类脚本**时，下面三个反例必须单独跑，跑真实安装永远发现不了：
+
+1. **中文输入** —— 2026-12-21 踩到：`[一-鿿]` 正则切单字 + `len(tok)>1` 过滤，
+   把所有中文 token 丢掉，脚本对英文正常、对本机主力语言是**空操作**。
+   修法：CJK 用 unigram + **bigram**（bigram 正好命中「茅台」「五粮液」这类 2 字词）。
+2. **空输入 / 零命中** —— 空结果被当成「极致优化」报成 "100% smaller"，
+   实为 **fail-closed**（把 agent 饿死在空候选集上）。修法：零命中 → **fail-open 回退全量**，
+   并让 reduction 报 0.0 而不是 1.0。
+3. **重复项** —— 本机 `~/.hermes/skills/research/research/` 有 **66 个逐字节相同的镜像副本**
+   （912K），同名技能挤掉正确候选。修法：按 frontmatter `name` 去重，
+   对齐 Hermes `_render_skills_index` 的 "stable: first entry per name wins"。
+
+> 通用教训：**「省了多少 token」不是验收标准，「召回命中率」才是**。
+> 一个把正确技能筛掉、却报告"优化 99.8%"的预筛器，比没有预筛更危险。
+
+### 2026-12-21 补充：队列文件本身会被写坏
+
+`research_queue.json` 出现过一条**有 `topic` 但没有 `id`** 的 entry（index 69，
+agent-retrieval-barrier-2026，是上一轮遗留不是本次造成）。
+后果：任何按 `e['id']` 遍历的脚本直接 KeyError。
+写回队列后**必须校验每条 entry 都有 `id`**：
+```python
+bad = [i for i, e in enumerate(d['new_entries']) if 'id' not in e]
+```
+写回前先备份 `research_queue.json.bak-<主题>-<日期>`，回读校验后再收工。
