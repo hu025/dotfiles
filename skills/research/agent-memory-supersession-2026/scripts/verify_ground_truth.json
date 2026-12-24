@@ -1,0 +1,14 @@
+{
+  "hermes_version": {
+    "needle": "v1.0.7",
+    "current": "v1.1.0"
+  },
+  "primary_model": {
+    "needle": "minimax-m3",
+    "current": "minimax-m3.1-flash"
+  },
+  "agent_reach_cli": {
+    "needle": "agent-reach",
+    "current": "missing"
+  }
+}
