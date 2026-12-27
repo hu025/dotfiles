@@ -605,3 +605,83 @@ sync 会把它抹掉。改完 dotfiles 侧后一律 `./bin/sync-skills <category
 数字和结论对不上时，读者无法分辨哪个是错的。
 
 **指控门槛**：只允许 **Tier-1 人类反应证据**指控技能有害；自报数据只能**排序**，不能指控。
+
+<!-- rescued-from-live 20261227_231158: live 独有内容，dotfiles 缺失 -->
+★ **cron job 的 prompt 里引用的脚本路径同属这条规则**：只能写 `~/.hermes/scripts/...`，
+不能写 `~/.hermes/cache/scratch/...` —— scratch 24h 一清，job 跑到那一步才发现脚本没了。
+改完 prompt 用这段扫一遍不存在的引用：
+import os, re, sys
+sys.path.insert(0, "/home/saber/.hermes/hermes-agent")
+from cron.jobs import load_jobs
+for j in load_jobs():
+    p = j.get("prompt") or ""
+    for path in sorted(set(re.findall(r"(?:~|/home/saber)[\w./\-一-鿿：_]+\.(?:py|json|md)", p))):
+        if not os.path.exists(os.path.expanduser(path)):
+            print(j.get("id"), "缺失:", path)
+**★★ 但「只列 agent 型」还要是「agent 型全集」——漏列一个就漏一个。**
+实测：熔断时只暂停了写作 job，同项目的上传 job 不在名单里 → 它照原时间点跑，撞 429
+整个 turn 白费（`last_status=error`，还要人工补）。→ **改名单后拿 `jobs.json` 里
+`no_agent=False` 的全集逐个对**，别凭「哪个最重」的印象挑。
+**★★★ 2026-12-27 实锤第二个漏洞：保护动作不能挂在「状态切换」子分支里。**
+旧逻辑把 pause 塞在 `if quota and fail_streak>=N and not in_backup:` 分支内。
+一旦**已经在备模型上**（`in_backup=True`），后续每轮 quota 判定都命中「无需切换」
+那条路 → **一个 job 都不会被暂停**。
+实测后果：12-27 11:00~14:46 连续 **54 轮**判定「主模型配额耗尽」，
+中间研究/日报/Daily Report 照原时间点跑、每轮撞 429 整轮白费。
+→ **修法**：把「切模型」和「暂停重任务」拆成两个独立动作，
+暂停分支的进入条件只判 `verdict == quota and fail_streak >= FAIL_STREAK`，
+不再看 `in_backup`；输出文案要区分「刚切到备模型」和「已在备模型上运行」。
+**★★★ 名单类配置的铁律：拿数据源全集逐个对，不要凭印象。**
+2026-12-13 补 HEAVY_JOBS 时漏了 4 个（自主研究/Daily Report/日报/周报），
+当时它们 `enabled=false` 所以漏列无感；**2026-12-27 实测全部 enabled=true 且在跑**，
+漏列立刻显形 → 4 份研究产物 + 1 份 Daily Report + 1 份上传全部 RuntimeError 2067。
+→ **任何「暂停/保护某类对象」的名单，改完必须用脚本对全集**：
+import json
+d = json.load(open('/home/saber/.hermes/cron/jobs.json'))
+jl = d if isinstance(d, list) else d.get('jobs', d)
+if isinstance(jl, dict): jl = list(jl.values())
+agent = {j['id'] for j in jl if not j.get('no_agent')}
+print('漏列:', agent - set(HEAVY_JOBS), '多列:', set(HEAVY_JOBS) - agent)
+**★★ 熔断器改完必须过「负控 + AST + 实跑」三关**：
+1. **AST 结构验证**（防「整个模块被当成 docstring」的静默损坏）：
+   `python3 -c "import ast; t=ast.parse(open(SCRIPT).read()); print(len(t.body))"` —— 顶层只剩 1 个 `Expr` = 坏了。
+2. **负控测试**：mock 掉 `job_paused/pause/resume/set_primary/load_state/save_state/probe_primary`，
+   覆盖「已在备模型+耗尽」「主模型+耗尽」「全部已暂停」「恢复」「常态静默」「瞬时异常」6 条路径。
+   ★ 踩坑：只 mock `job_paused/pause` 不够——`main()` 会从**磁盘**读 `load_state()`，
+   mock 不掉它就会出现「明明切了模型但断言说没切」这类**假失败**，容易误判成代码有 bug。
+   必须连 `load_state/save_state/current_primary/probe_primary` 一起 mock。
+   本机脚本：`~/.hermes/scripts/quota_breaker_negative_test.py`（16 断言）。
+3. **实跑一次**看真实输出：`python3 ~/.hermes/scripts/quota_circuit_breaker.py`，
+   正常时 stdout 为空（常态静默），且 `~/.hermes/state/quota_breaker.json` 的
+   `mode`/`last_verdict` 要与实况一致。
+## ★ 验收脚本「一次报一堆失败」时，先验验收脚本自己（2026-12-16 自踩）
+一轮最终验收同时挂掉 3 个条目（引号配对 10/20 章、草稿箱 20 篇、cron 全 scheduled），
+**三个全是验收脚本/数据源的问题，被测对象一个没错**。
+| 误报形态 | 机制 | 正确做法 |
+|---|---|---|
+| 对 `text[:3000]` 做引号奇偶统计 → 10 章全报错 | 硬切片把引号从中间切断 → 截断处奇偶必错 | 校验类检查对**全量**字符串做；切片/取样只适合看样本，不适用奇偶/配对这类全局断言 |
+| 读 `/tmp/xxx_state.json` 得「草稿箱 15 篇」 | 快照是 **10:35 的旧数据**，当时重复草稿还没删 | 盘点状态一律**现取**；用缓存先看 `mtime`；把旧快照当「当前状态」会白查一轮 |
+| 把「cron 全 scheduled」当验收项 → 3 个 job 为 paused | 配额熔断器（`quota_breaker`）**正常保护**触发的暂停 | 保护性暂停不是故障。判据：`~/.hermes/state/quota_breaker.json` 的 `paused_jobs` 是否含该 job、`mode` 是否 `backup` |
+**判据**：一次验收同时挂掉 **半数以上**条目 → 九成是验收脚本或数据源的问题。
+**先把那几条单独重跑一遍验证**（单项重测、重取数据、查熔断器状态）再下结论，
+不要直接去改被测文件。
+★ **另：job 被熔断器暂停时 `jobs.json` 里是 `enabled=False` + `state=paused`，
+不要当故障去 resume**——配额恢复后熔断器会自己恢复（前提是 `job_paused()` 的 bug 已修，
+见上文）。把它写进验收项时应该写成「paused 的 job 必须是熔断器那 3 个，不能有其它」。
+### ★ 手动补跑 cron 一律放后台（前台会超时自杀）
+`hermes cron run <job_id>` 对 agent 型 job 要跑几分钟。**前台 180s 超时被 kill → 这次 run 记录变 `unknown`**
+（`Scheduler restarted after this execution's owner exited before a durable terminal state`），
+副作用不明、还得重来。
+→ 用 `terminal(background=true, notify=true)` 起，然后 `hermes cron runs <job_id>` 看 `running` → `completed`。
+★ 判「补跑有没有真干活」看**产物**（章节文件 mtime / 平台草稿数），不是看 run 状态：
+`unknown` 可能其实干了一半，`completed` 也可能因配额报错没干活。
+### ★ 手动恢复配额熔断：要 sleep 过 PROBE_MIN_INTERVAL，且要连判 2 轮
+`quota_circuit_breaker.py` 有 `PROBE_MIN_INTERVAL=60` 限流（`now - last_probe < 60` 直接 return 0、
+**无输出、`last_probe` 不变**，看着像什么都没做），`RECOVER_STREAK=2`（连续 2 轮 ok 才切回主模型
+并 resume HEAVY_JOBS）。
+python3 ~/.hermes/scripts/quota_circuit_breaker.py   # 第1轮 ok → recover_streak=1
+sleep 65
+python3 ~/.hermes/scripts/quota_circuit_breaker.py   # 第2轮 ok → 切回主模型 + resume
+cat ~/.hermes/state/quota_breaker.json               # expect: mode=primary, paused_jobs=[]
+★ 判断有没有恢复看 `quota_breaker.json` 的 `last_verdict` + `mode`，别只看 stdout
+（被限流时它是静默退出）。
