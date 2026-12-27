@@ -172,6 +172,59 @@ python3 ~/.hermes/self-improvement/agent_core.py weekly
 用 `build_skills_system_prompt()` 量出 29,129 token/轮的索引，于是课题从「论文综述」
 变成「本机实测 + 落地脚本 + 可省多少」。
 
+## 周报「登记数=0」先分清「没发生」和「没登记」（2026-12-27 实测）
+
+周报里 **显式登记成功 = 0** 不等于「本周没成功」。2026-12-27 周报实测：
+`logs/success_2026-12-21..27.json` **零文件**（最后一次写入是 12-20），
+但同期实际成功产出是 21 轮全网自主研究 + 规则怪谈写作/上传 + 8 个新技能部署。
+
+根因：agent_core 的三条登记通道里，本周**只有 learning/improve 被调用**
+（来源全是 b29c9543a141 一个 job，36 次），**success 通道没有任何 job 主动登记**——
+各 job prompt 只写了 learning/improve。
+
+**判据**（区分数据源缺口 vs 业务缺口）：
+```bash
+# 1) 登记面：本周有没有 success 文件
+ls ~/.hermes/self-improvement/logs/success_2026-12-2*.json
+# 2) 业务面：同期实际产出（自动推导口径，不依赖人工登记）
+#    - 按 job 统计 has_real_error=false 的产物数
+#    - 新增技能数（SKILL.md 的 mtime 分布）
+#    - git 提交数
+```
+两者背离 → 是**登记面缺口**，不是「没产出」。直接报「本周无成功」会误导读者。
+
+**修法**：优先做「自动口径」——在 agent_core 的 weekly 汇总里改用可自动推导的成功
+统计（按 job 统计无异常产物数 + 新增技能数 + commit 数），对所有 job 生效、不依赖改 prompt；
+其次才是给每个 agent 型 job prompt 加一步 success 登记。
+
+> 通用教训：**报表里「登记数=0」必须先做数据源体检**，别把登记通道没接通报成业务没产出。
+
+## 熔断器（quota_circuit_breaker.py）的两个真实漏洞（2026-12-27 实测已修）
+
+本周 26 份异常产物里 **24 份是 MiniMax 配额耗尽（429/2067）**，
+逐轮复盘熔断器产物时间线后定位到两个独立 bug，**两个都是「保护动作没有真正执行」**：
+
+1. **HEAVY_JOBS 名单漏列** —— 只列 4 个，但 `jobs.json` 里 `no_agent=False` 的
+   agent 型 job 实有 8 个。漏列的 4 个是 全网自主研究 / Daily Evolution Report /
+   自主进化日报 / 自主进化周报。2026-12-13 补名单时它们 `enabled=false`，漏列无感；
+   2026-12-27 实测已全部 `enabled=true`，漏列立刻显形：研究 job 4 轮 + Daily Report
+   1 轮 + 上传 job 1 轮全部撞 2067 白费。
+   **铁律：名单类配置必须拿数据源全集逐个对，不能凭「哪个最重」的印象挑。**
+
+2. **pause 逻辑被嵌在 `not in_backup` 分支内** —— 一旦已在备模型上，后续每轮
+   quota 判定只走「无需切换」而**从不暂停任何 job**。实测 12-27 11:00~14:46 连续
+   **54 轮**判定「配额耗尽」，重任务 cron 照原时间点跑。
+   **通用教训：保护动作不能挂在「状态切换」子分支里，否则状态不变时保护就消失。**
+   正确形态：判定配额耗尽 → **无条件**暂停重任务；切模型与否是另一件事。
+
+**验收方式**：新增 `~/.hermes/scripts/quota_breaker_negative_test.py`（16 项负控断言），
+覆盖「已在备模型仍要暂停」「不重复暂停但保留历史 paused_jobs」「恢复路径扫全量
+HEAVY_JOBS 不只依赖状态文件」「常态静默不刷屏」「瞬时异常不切换不暂停」等。
+**改熔断器后必须跑这个负控脚本**，光看 cron 产物无法证伪。
+
+> 通用教训：**「保护机制在跑」不等于「保护生效」**——要按「故障发生时保护是否真的
+> 执行了」取证（分支覆盖、时间线连续性），而不是看「机制存在」。
+
 ## 自主研究的产出验收标准（2026-12-19 起）
 
 一个合格的研究主题必须同时满足：
@@ -240,3 +293,46 @@ P
 **依赖环境**：`token_density_audit.py` 需要 tiktoken，**装在 `~/.hermes/hermes-agent/.venv`**
 （系统 python3 没有 → 会打 `ground truth UNAVAILABLE` 并把判据降级成 A/B 相对比值）。
 复跑数字时用 `~/.hermes/hermes-agent/.venv/bin/python`，不是裸 `python3`。
+
+### 2026-12-28 新增：审计「agent 有没有按自己的计划做」用轨迹证据，不用自述
+
+新技能 `research/agent-plan-adherence-2026`（脚本 `~/.hermes/skills/research/agent-plan-adherence-2026/scripts/`）。
+
+**证据面选型（关键）**：判定 cron/subagent 有没有真执行它声明的步骤，
+**不要读 Response 文字或 cron 产物 markdown —— 那都是 agent 自述，会骗人**
+（2026-12-27 规则怪谈那轮自述「8 章写完」，轨迹里只到第 64 章）。
+**真证据 = `~/.hermes/state.db` 的 `messages.tool_calls`**（tool_name + 完整 arguments）。
+
+三个数据面怎么接：
+- 计划声明面：`~/.hermes/cron/jobs.json` → job 的 prompt → 抽 `## 第N步: 标题`
+- 会话映射：`sessions.title` 格式 = `"<job名> · <时间>"` → `title.split(" · ")[0]` 对回 `jobs.json` 的 `name`
+- 轨迹面：`messages.tool_calls`（按 `session_id` + `id` 排序）
+
+**写这类审计器的四个坑**（都是负控抓出来的真 bug）：
+
+1. **不要照论文的 Langutory 假设步骤严格串行**。真实执行是交错的
+   （写第57章→审计→写第58章→审计）。按「首次命中位置」切窗口会把「写8章」判成 1 次
+   （实际 9 章），PPC 从 0.85 掉到 0.00。**正确口径：整条轨迹匹配**，
+   PPC=至少出现过一次、POC=首次命中位置是否单调递增、PPF=命中≥2次的步骤占比。
+2. **state.db 的 `arguments` 是 JSON 字符串，非 ASCII 被转义成 `\uXXXX`**
+   （`chapters/\u7b2c57\u7ae0.txt`）。不 `json.loads` 一次 → 中文正则全量假阴性。
+   判定层再兜一层 `normalize_args()` 解转义。
+3. **规则匹配要最长关键词优先**。按「首个命中」选规则，通用词（"写"）会抢走
+   专用词（"写 8 章正文"）的规则，丢掉路径约束 → 大面积假阴性。
+4. **没有可用规则的步骤要标 `unknown` 并排除出分母**，
+   否则「没有规则可判」被算成「没做」（fake negative）。
+
+**通用教训**：审计器是判定器，判错会给**看起来很权威的错误结论**，
+所以必须像 `quota_breaker_negative_test.py` 那样对审计器本身做负控。
+本轮负控 26 项断言（中文/空输入/重复项/真阳性真阴性/转义/交错/真实数据/口径）全 PASS。
+
+**本机实测的慢性漏步**（可直接行动）：
+| job | 步骤 | 未做率 |
+|---|---|---|
+| 全网自主研究 | commit + push 到 GitHub | 63% |
+| 全网自主研究 | web_extract 深入 2-3 个关键页面 | 57% |
+| 规则怪谈·每日8章 | 同步台账 | 30% |
+| 规则怪谈·每日上传 | 填章号 | 100% |
+
+前两条正是「连续 5 轮在调研+脚本做完后被工具调用上限截断」的**量化证据** ——
+以后「本轮没做完」可以直接查这个表，不用翻产物。
