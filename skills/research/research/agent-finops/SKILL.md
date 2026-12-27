@@ -25,6 +25,15 @@ or an orphan hiding in it. The reconciliation check catches both.
 
 ### Tag at the call site, not in the invoice
 
+> **Related:** `research/agent-identity-delegated-auth-2026` argues the "Agent"
+> tag above is only meaningful if agent and tenant are **real identities** rather
+> than labels the application chose to write. Identity is the join key for cost
+> governance: when every tool call carries the agent principal and the sponsor,
+> spend attribution becomes *a query over the audit trail* instead of a
+> reconstruction project. It also derives the budget ceiling that follows from
+> the permission-intersection rule:
+> `EffectiveSpendAuthority = min(AgentBudget, SponsorBudget)`.
+
 Every request must resolve to a 4-tuple **before** it reaches the provider:
 
 | Dimension | Tag | Mechanism |
