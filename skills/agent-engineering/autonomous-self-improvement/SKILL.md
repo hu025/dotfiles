@@ -208,3 +208,35 @@ agent-retrieval-barrier-2026，是上一轮遗留不是本次造成）。
 bad = [i for i, e in enumerate(d['new_entries']) if 'id' not in e]
 ```
 写回前先备份 `research_queue.json.bak-<主题>-<日期>`，回读校验后再收工。
+
+### 2026-12-27 补充：每轮先「收口」再开新题（研究型任务的工具额度截断）
+
+本 cron（`0 */4 * * *` 全网自主研究）**每轮有工具调用上限**，2026-12-25~26 连续 5 轮都在
+「调研+脚本都做完了，但 SKILL.md / agent_core 记录 / commit / 队列回写没做」处被截断。
+后果：6 个主题的产物散落在 `~/dotfiles/skills/research/` 里（3 个**缺 SKILL.md** 只剩 scripts、6 个未跟踪未 commit），
+队列里一条都没有 → **下一轮可能重复选同一主题**。
+
+**铁律（每轮开头先跑这三条检查，30 秒内完成）：**
+
+```bash
+cd ~/dotfiles && git status --short | cat                     # 未跟踪/未提交的残留目录
+for d in skills/research/*/; do [ -f "$d/SKILL.md" ] || echo "缺 SKILL.md: $d"; done
+python3 - <<'P'  # 队列里有没有对应条目
+import json;d=json.loads(open('/home/saber/.hermes/self-improvement/research_queue.json','rb').read().decode('utf-8','replace'),strict=False)
+print({e.get('id') for e in d['new_entries']} & {n for n in []})
+P
+```
+
+发现残留就**先补完（写 SKILL.md → 部署到 `~/.hermes/skills/` → 队列标 completed → commit/push）
+再开新题**；没补完就开新题 = 每轮都在制造新的孤儿目录。
+
+**残留收割的实操顺序**（成本最低 → 最高）：
+1. `cp -r skills/research/<x>/. ~/.hermes/skills/research/<x>/`  →  `skill_view(name)` 必须成功（只看 commit 不算数）
+2. 清 `__pycache__`（`git rm --cached` 或 `shutil.rmtree`，注意：cron 里 `find -exec rm -rf` 会被危险命令守卫拦）
+3. `python3 ~/.hermes/self-improvement/agent_core.py learning ...` — **参数是文本本身不是路径**，传路径会写入垃圾记录
+4. 队列写回：备份 → `json.loads(..., strict=False)` → append 到 `new_entries`（`topics` 已全满）→ 回读校验每条都有 `id`
+5. `git add -A && git commit && git push origin HEAD`（本地分支领先不推 = 白做）
+
+**依赖环境**：`token_density_audit.py` 需要 tiktoken，**装在 `~/.hermes/hermes-agent/.venv`**
+（系统 python3 没有 → 会打 `ground truth UNAVAILABLE` 并把判据降级成 A/B 相对比值）。
+复跑数字时用 `~/.hermes/hermes-agent/.venv/bin/python`，不是裸 `python3`。

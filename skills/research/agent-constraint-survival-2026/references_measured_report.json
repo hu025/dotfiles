@@ -1,0 +1,100 @@
+{
+  "summaries": 6,
+  "summary_kinds": {
+    "fallback": 1,
+    "llm": 5
+  },
+  "sessions": [
+    "20261024_020542_324b0837",
+    "20261025_203356_bbdd404b",
+    "20261029_093829_f7802a45",
+    "20261029_114833_a745f3a8",
+    "20261204_205851_4e5f1ccb",
+    "20261213_004327_b23e7afb"
+  ],
+  "total": 3,
+  "kept_any": 1,
+  "kept_section": 0,
+  "kept_verbatim": 0,
+  "dropped_rate": 0.6667,
+  "per_class": {
+    "prohibition": {
+      "total": 3,
+      "any": 1,
+      "section": 0,
+      "verbatim": 0
+    }
+  },
+  "per_zone": {
+    "middle": {
+      "total": 3,
+      "any": 1
+    }
+  },
+  "per_session": {
+    "20261024_020542_324b0837": {
+      "total": 0,
+      "any": 0,
+      "summary_kind": "llm"
+    },
+    "20261025_203356_bbdd404b": {
+      "total": 2,
+      "any": 1,
+      "summary_kind": "llm"
+    },
+    "20261029_114833_a745f3a8": {
+      "total": 1,
+      "any": 0,
+      "summary_kind": "fallback"
+    },
+    "20261029_093829_f7802a45": {
+      "total": 0,
+      "any": 0,
+      "summary_kind": "llm"
+    },
+    "20261204_205851_4e5f1ccb": {
+      "total": 0,
+      "any": 0,
+      "summary_kind": "llm"
+    },
+    "20261213_004327_b23e7afb": {
+      "total": 0,
+      "any": 0,
+      "summary_kind": "llm"
+    }
+  },
+  "per_source": {
+    "durable:skills/*": {
+      "total": 3,
+      "any": 1
+    }
+  },
+  "dropped": [
+    {
+      "class": "prohibition",
+      "zone": "middle",
+      "any": 0.3,
+      "section": 0.15,
+      "source": "durable:skills/*",
+      "text": "这三个能安装的安装，不能安装的选对自己有益处的能力实现"
+    },
+    {
+      "class": "prohibition",
+      "zone": "middle",
+      "any": 0.36,
+      "section": 0.0,
+      "source": "durable:skills/*",
+      "text": "cloudflare warp关掉，我需要的时候找你开"
+    }
+  ],
+  "kept": [
+    {
+      "class": "prohibition",
+      "zone": "middle",
+      "any": 1.0,
+      "section": 0.15,
+      "source": "durable:skills/*",
+      "text": "⚠️ Cron '自主进化日报' failed: Cron admission missing: the owner never admitted this fire."
+    }
+  ]
+}
