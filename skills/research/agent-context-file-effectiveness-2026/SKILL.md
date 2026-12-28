@@ -147,6 +147,22 @@ python3 scripts/skill_context_lint.py --stale-days 0           # 关掉陈旧检
 > **规律**：**「文档里提到 X」≠「文档引用了 X 的路径」。**
 > 判定路径引用必须要求「带扩展名 + 带目录分隔符」，否则误报率能到 95%。
 
+### 命中的真实文档债（2026-12-28，逐条人工核过）
+
+在**我自己日常维护、agent 真会照着做**的技能里查出 15 条 error，抽样核对全部为真问题：
+
+| 技能 | 问题 | 性质 |
+|---|---|---|
+| `douyin-tool` | 引用 `references/creator-center-publishing.md`、`references/page-context-session.md` —— 两个文件都不存在 | 文件被改名/删除，文档没跟 |
+| `fanqie-author-ops` | 引用 `scripts/fq_list_draft_ids.py` —— 实际脚本叫 `fq_scan_draft_titles.py` | **脚本改名，文档没跟**（agent 照做必然失败） |
+| `novel-writing` | 引用 4 个 `references/*.md` —— 全部不存在（实际文件名是中文） | 同上 |
+| `fanqie-author-ops` / `novel-writing` / `hermes-ops-playbook` | 文件 > 32 KiB（超出 5.5KB~85KB） | Codex 指令链**静默截断** |
+| `local-env-layout` | `python3 script.py` 里的 `script.py` 是占位符但没写 `<name>` | 会被当成真路径 |
+
+> **`budget-32k` 这条在本机最值钱**：`novel-writing/SKILL.md` 超出 85,646 字节 —— 
+> 按 Codex 的 32 KiB 上限，**约 74% 的内容会被静默截断**，agent 读到的是残缺指令。
+> 这不是「有点长」，是「后半段根本没进上下文」。
+
 ---
 
 ## 写这类审计器的通用教训
