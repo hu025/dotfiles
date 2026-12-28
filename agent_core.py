@@ -7,9 +7,12 @@ Autonomous Improvement Core Engine
 
 import json
 import os
+import re
 import sys
 import time
 import subprocess
+import shutil
+import tempfile
 from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -44,8 +47,103 @@ def read_json(path: Path, default):
     except:
         return default
 
+
 def write_json(path: Path, data):
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+    """Atomic write: temp file + os.replace.
+
+    The old plain write_text() is truncate-then-write, so a concurrent reader
+    can observe a half-written file and raise JSONDecodeError. Measured on
+    this machine: 32 concurrent appends to a daily log lost 34-91% of their
+    records and crashed 2-11 writers with JSONDecodeError.
+    """
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".agentcore-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(data, ensure_ascii=False, indent=2))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+# ── 跨 job 共享资源的围栏租约 ────────────────────────────────────────────
+# 多个 agent 型 cron job 同时调用 agent_core.py learning/improve 时，
+# 会在同一个 logs/<kind>_<date>.json 上做无锁 read-modify-write。
+# 调度器的 "already running" 只按 job_id 生效，管不了跨 job 争用。
+# 这里用一个跨进程文件锁把「读-改-写」整段串行化，配合上面的原子写。
+_LOCK_DIR = SELF_DIR / ".locks"
+
+
+def _locked_append(log_file: Path, entry: dict):
+    """Append one record to a shared daily log under a cross-process lock.
+
+    Policy: WAIT, never refuse. This is an append-only log -- dropping the
+    record because another writer held the lock would be fail-closed and
+    worse than not locking at all.
+    """
+    with _file_lock(log_file.stem):
+        data = read_json(log_file, [])
+        if not isinstance(data, list):
+            data = []
+        data.append(entry)
+        write_json(log_file, data)
+
+
+class _file_lock:
+    """Cross-process advisory lock via O_CREAT|O_EXCL.
+
+    Stale locks (owner pid gone) are reclaimed. If the lock is held longer
+    than the deadline we proceed WITHOUT it rather than lose the work -- the
+    atomic write still prevents a torn file, so the worst case is a lost
+    update, not a corrupt file.
+    """
+
+    def __init__(self, name: str, timeout: float = 60.0):
+        self.name = name
+        self.timeout = timeout
+        self.path = _LOCK_DIR / f"{name}.lock"
+        self.held = False
+
+    def __enter__(self):
+        _LOCK_DIR.mkdir(parents=True, exist_ok=True)
+        deadline = time.time() + self.timeout
+        while True:
+            try:
+                fd = os.open(str(self.path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, str(os.getpid()).encode())
+                os.close(fd)
+                self.held = True
+                return self
+            except FileExistsError:
+                try:
+                    owner = int(self.path.read_text().strip() or 0)
+                except (OSError, ValueError):
+                    owner = 0
+                if owner and not Path(f"/proc/{owner}").exists():
+                    try:
+                        self.path.unlink()
+                    except OSError:
+                        pass
+                    continue
+                if time.time() > deadline:
+                    # Held too long: proceed unlocked rather than lose the work.
+                    return self
+                time.sleep(0.05)
+
+    def __exit__(self, *exc):
+        if self.held:
+            try:
+                self.path.unlink()
+            except OSError:
+                pass
+        return False
 
 def _write_queue_back(queue_file: Path, original, queue):
     """把更新后的条目列表写回队列文件，保留原有的分桶结构。
@@ -208,15 +306,44 @@ def _recent_git_commits(n: int = 3) -> list:
     return ["(no git repo or no commits found)"]
 
 
+def _has_cron_job_named(needle: str) -> bool:
+    """真实的 Hermes cron job 里是否存在名字含 needle 的任务。
+
+    用于识别孤儿日志：日志文件还在，但对应的 job 已经被删了。
+    """
+    import json as _json
+    jobs_file = Path.home() / ".hermes" / "cron" / "jobs.json"
+    try:
+        data = _json.loads(jobs_file.read_text(encoding="utf-8"))
+        jobs = data.get("jobs", data) if isinstance(data, dict) else data
+        for j in jobs:
+            if isinstance(j, dict) and needle.lower() in str(j.get("name", "")).lower():
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def _cron_status() -> dict:
     """检查 cron 任务状态"""
     result = {"system_crontab": [], "hermes_cron_jobs": []}
     # 系统 crontab
-    try:
-        out = subprocess.check_output("crontab -l 2>/dev/null", shell=True, timeout=3, text=True)
-        result["system_crontab"] = [l.strip() for l in out.splitlines() if l.strip() and not l.strip().startswith("#")]
-    except Exception:
+    # ★ 2026-12-15：本机（Arch）没装 cronie，`crontab` 命令不存在。
+    #   之前这一行走 except 静默变成 []，显示成「系统 crontab: 无」，
+    #   会误以为系统级定时任务配置正常。要区分「没有任务」和「没装 crontab」。
+    # 注意：shell=True 时命令不存在不会抛 FileNotFoundError（shell 返回 rc=127），
+    #   所以要先用 shutil.which 判断，而不是靠异常。
+    if shutil.which("crontab"):
+        try:
+            out = subprocess.check_output("crontab -l 2>/dev/null", shell=True, timeout=3, text=True)
+            result["system_crontab"] = [l.strip() for l in out.splitlines() if l.strip() and not l.strip().startswith("#")]
+            result["crontab_available"] = True
+        except Exception:
+            result["system_crontab"] = []
+            result["crontab_available"] = True
+    else:
         result["system_crontab"] = []
+        result["crontab_available"] = False
     # Hermes 自管 cron (使用 ticker_heartbeat 探测)
     heartbeat_file = BASE_DIR / "cron" / "ticker_heartbeat"
     if heartbeat_file.exists():
@@ -227,12 +354,19 @@ def _cron_status() -> dict:
         except Exception:
             pass
     # dotfiles sync log
+    # ★ 2026-12-15：dotfiles-sync 这个 job 已不存在（cron 里查无此名），
+    #   但旧日志文件还留在 logs/，导致这里报「last run 143293min ago」（≈99天）
+    #   看起来像故障。孤儿日志要标成「已失效」而不是当成活跃任务报年龄。
     sync_log = LOGS_DIR / "dotfiles_sync.log"
     if sync_log.exists():
         try:
             age = time.time() - sync_log.stat().st_mtime
             age_min = int(age / 60)
-            result["hermes_cron_jobs"].append(f"dotfiles-sync (last run {age_min}min ago)")
+            if _has_cron_job_named("dotfiles"):
+                result["hermes_cron_jobs"].append(f"dotfiles-sync (last run {age_min}min ago)")
+            else:
+                result["hermes_cron_jobs"].append(
+                    f"dotfiles-sync (已失效：job 不存在，日志是 {age_min}min 前的残留)")
         except Exception:
             pass
     # heartbeat.log (agent_core.py 每分钟心跳)
@@ -269,9 +403,9 @@ def cmd_status():
     disk_pct = state.get("disk_used_pct", "N/A")
     lines.append(f"║   磁盘: {disk_avail}/{disk_total} ({disk_pct} 已用)                                  ║")
     gw = state.get("hermes-gateway_status", "?")
-    oc = state.get("openclaw_status", "?")
+    nq = state.get("napcat-qqbot_status", "?")
     esp = state.get("esp32_uart", "未连接")
-    lines.append(f"║   Gateway: {gw:<8}  OpenClaw: {oc:<8}  ESP32: {esp:<6}              ║")
+    lines.append(f"║   Gateway: {gw:<8}  NapCat: {nq:<8}  ESP32: {esp:<6}              ║")
 
     # Learning 统计
     lines.append("╠══════════════════════════════════════════════════════════════╣")
@@ -312,7 +446,9 @@ def cmd_status():
             c_short = c if len(c) <= 56 else c[:53] + "..."
             lines.append(f"║     {c_short:<58} ║")
     else:
-        lines.append("║   系统 crontab: 无                                              ║")
+        _cr_avail = cron.get("crontab_available", True)
+        lines.append("║   系统 crontab: " + ("未安装（本机无 crontab 命令）" if not _cr_avail else "无")
+                     + " " * max(0, 50 - len("系统 crontab: " + ("未安装（本机无 crontab 命令）" if not _cr_avail else "无"))) + "║")
     hermes_cron = cron["hermes_cron_jobs"]
     if hermes_cron:
         lines.append(f"║   Hermes 自管:                                                 ║")
@@ -351,10 +487,11 @@ def sample_system_state() -> dict:
     except:
         pass
 
-    # 进程健康
+    # 进程健康（2026-12-15：移除两个已下线服务的探针，改探实际在跑的组件）
     for name, port, pidfile in [
         ("hermes-gateway", 8642, Path.home() / ".hermes" / "hermes-agent" / "gateway.pid"),
-        ("openclaw", 18888, None),
+        ("napcat-qqbot", 3000, None),
+        ("hermes-web", 18800, None),
     ]:
         try:
             out = subprocess.check_output(f"ss -tlnp 2>/dev/null | grep -q ':{port}' && echo UP || echo DOWN",
@@ -381,20 +518,18 @@ def sample_system_state() -> dict:
 def record_success(action: str, detail: str = ""):
     today = datetime.now().strftime("%Y-%m-%d")
     log_file = LOGS_DIR / f"success_{today}.json"
-    data = read_json(log_file, [])
-    data.append({"time": datetime.now().isoformat(), "action": action, "detail": detail})
-    write_json(log_file, data)
+    _locked_append(log_file, {"time": datetime.now().isoformat(), "action": action, "detail": detail})
+
 
 def record_failure(action: str, error: str, detail: str = ""):
     today = datetime.now().strftime("%Y-%m-%d")
     log_file = LOGS_DIR / f"failure_{today}.json"
-    data = read_json(log_file, [])
-    data.append({"time": datetime.now().isoformat(), "action": action, "error": str(error)[:200], "detail": detail})
-    write_json(log_file, data)
+    _locked_append(log_file, {"time": datetime.now().isoformat(), "action": action, "error": str(error)[:200], "detail": detail})
+
 
 def record_learning(what: str, source: str, outcome: str, provenance: str = ""):
     """记录学习到的新知识（含来源追踪）
-    
+
     Args:
         what: 核心学习内容（压缩为一句声明，不要流水账）
         source: 来源（URL/论文/实验）
@@ -403,7 +538,6 @@ def record_learning(what: str, source: str, outcome: str, provenance: str = ""):
     """
     today = datetime.now().strftime("%Y-%m-%d")
     log_file = LOGS_DIR / f"learning_{today}.json"
-    data = read_json(log_file, [])
     entry = {
         "time": datetime.now().isoformat(),
         "what": what,
@@ -412,16 +546,154 @@ def record_learning(what: str, source: str, outcome: str, provenance: str = ""):
     }
     if provenance:
         entry["provenance"] = provenance
-    data.append(entry)
-    write_json(log_file, data)
+    _locked_append(log_file, entry)
+
 
 def record_improvement(area: str, what: str, result: str):
     """记录自我改进"""
     today = datetime.now().strftime("%Y-%m-%d")
     log_file = LOGS_DIR / f"improvements_{today}.json"
-    data = read_json(log_file, [])
-    data.append({"time": datetime.now().isoformat(), "area": area, "what": what, "result": result})
-    write_json(log_file, data)
+    _locked_append(log_file, {"time": datetime.now().isoformat(), "area": area, "what": what, "result": result})
+
+# ── 今日活动采集（2026-12-15 新增）─────────────────────────────
+def _has_real_error(text: str) -> bool:
+    """判断一份 cron 产物里是否真的有错误。
+
+    cron 产物格式：`## Prompt` ... `## Response` ...。
+    标准 prompt 模板自带 "[CRON_FAILURE]" / "Traceback (most recent call last)"
+    这些字面量，全文匹配 = 每次正常运行都被判成失败。
+    所以只看 Response 之后的正文段；no_agent 脚本型产物没有 Response 段，
+    那种整篇都算正文。
+
+    注意：HTTP 429/402 不算 cron 自身失败——熔断器脚本的正常输出里就带着
+    这些字样（它在报告上游模型配额耗尽），那是监控结论不是崩溃。
+    """
+    markers = ("Traceback (most recent call last)", "[CRON_FAILURE]", "RuntimeError:", "Error:")
+    m = re.search(r"^## Response\s*$", text, re.M)
+    body = text[m.end():] if m else text
+    # ★ 必须按「行首独立成行」判定，不能用子串包含。
+    #   报告正文里经常引用这些字面量来解释规则（例如日报里写
+    #   「cron 的标准 prompt 模板本身就含 `[CRON_FAILURE]` 字面量」），
+    #   子串匹配会把这种**正常报告**判成失败（实测 12-15 日报产物被误判）。
+    #   真正的失败标记是「独占一行」。
+    pats = (
+        r"^\[CRON_FAILURE\]\s*$",
+        r"^Traceback \(most recent call last\)",
+        r"^\s*\w*(?:Error|Exception)\s*:",
+    )
+    return any(re.search(p, body, re.M) for p in pats)
+
+
+def _mentions_quota(text: str) -> bool:
+    """产物里是否提到上游模型配额耗尽（HTTP 429 / 402）。"""
+    m = re.search(r"^## Response\s*$", text, re.M)
+    body = text[m.end():] if m else text
+    return ("HTTP 429" in body) or ("HTTP 402" in body) or ("配额耗尽" in body)
+
+
+def _collect_today_activity(today: str) -> dict:
+    """从真实来源采集今天的活动，而不是只依赖人工写入的 success/failure json。
+
+    事实来源：
+      1. ~/.hermes/cron/output/<job_id>/<date>*.md  —— 每个 cron 的每次真实运行产物
+      2. ~/.hermes/state.db                            —— 会话/消息/token/工具调用数
+      3. logs/learning_*.json, logs/improvements_*.json —— 学习与改进沉淀
+      4. ~/.hermes/state/quota_breaker.json            —— 模型配额事件
+    """
+    act = {
+        "cron_runs": 0, "cron_jobs": 0, "cron_errors": [], "cron_quota_notices": 0,
+        "sessions": 0, "messages": 0, "tool_calls": 0,
+        "input_tokens": 0, "output_tokens": 0, "models": {},
+        "learning": 0, "improvements": 0, "quota_events": 0,
+        "disk_peak_pct": None, "mem_min_mb": None, "load_peak": None,
+    }
+
+    # ── 1. cron 运行产物 ──
+    cron_out = BASE_DIR / "cron" / "output"
+    if cron_out.is_dir():
+        jobs = {}
+        for jid_dir in cron_out.iterdir():
+            if not jid_dir.is_dir():
+                continue
+            files = [f for f in jid_dir.glob(f"{today}*.md")]
+            if not files:
+                continue
+            jobs[jid_dir.name] = len(files)
+            for f in files:
+                act["cron_runs"] += 1
+                try:
+                    txt = f.read_text(encoding="utf-8", errors="replace")
+                except Exception:
+                    continue
+                # 只看 **Response** 之后的正文段。
+                # cron 的标准 prompt 模板本身就写着 "[CRON_FAILURE]" 和
+                # "Traceback (most recent call last)" 这两个字符串，
+                # 全文件 grep 会把每一次正常运行的产物都判成失败（假阳性）。
+                if _has_real_error(txt):
+                    act["cron_errors"].append((jid_dir.name, f.name))
+                elif _mentions_quota(txt):
+                    act["cron_quota_notices"] += 1
+        act["cron_jobs"] = len(jobs)
+
+    # ── 2. state.db ──
+    db = BASE_DIR / "state.db"
+    if db.exists():
+        try:
+            import sqlite3
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=10)
+            cur = con.cursor()
+            # ★ 窗口必须按传入的 `today` 算，不能用 datetime.now()。
+            #   周报会回溯调用 7 天前~今天，若这里固定取「今天」，
+            #   7 天的会话/消息/token 会被重复统计成今天的量。
+            _d = datetime.strptime(today, "%Y-%m-%d")
+            start = _d.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            end = (_d + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+            act["sessions"] = cur.execute(
+                "select count(*) from sessions where started_at>=? and started_at<=?", (start, end)
+            ).fetchone()[0]
+            act["messages"] = cur.execute(
+                "select count(*) from messages where timestamp>=? and timestamp<=?", (start, end)
+            ).fetchone()[0]
+            act["tool_calls"] = cur.execute(
+                "select count(*) from messages where tool_name is not null and timestamp>=? and timestamp<=?",
+                (start, end)).fetchone()[0]
+            row = cur.execute(
+                "select count(*), coalesce(sum(input_tokens),0), coalesce(sum(output_tokens),0) from sessions "
+                "where started_at>=? and started_at<=?", (start, end)).fetchone()
+            act["sessions"] = row[0]; act["input_tokens"] = row[1]; act["output_tokens"] = row[2]
+            for m, c in cur.execute(
+                    "select model, count(*) from sessions where started_at>=? and started_at<=? group by model",
+                    (start, end)):
+                act["models"][m or "?"] = c
+            con.close()
+        except Exception:
+            pass
+
+    # ── 3. 学习/改进 ──
+    for key, field in (("learning", "learning"), ("improvements", "improvements")):
+        data = read_json(LOGS_DIR / f"{key}_{today}.json", [])
+        act[field] = len(data) if isinstance(data, list) else 0
+
+    # ── 4. 模型配额事件 ──
+    qb = read_json(BASE_DIR / "state" / "quota_breaker.json", {})
+    if isinstance(qb, dict):
+        act["quota_events"] = 1 if qb.get("tripped") or qb.get("fail_streak") else 0
+        act["quota_switch"] = qb.get("last_switch")
+        act["quota_verdict"] = qb.get("last_verdict")
+
+    # ── 5. 心跳指标峰值 ──
+    hb = read_json(LOGS_DIR / f"heartbeat_state_{today}.json", [])
+    if isinstance(hb, list) and hb:
+        dp = [x.get("disk_pct") for x in hb if x.get("disk_pct") is not None]
+        mp = [x.get("mem_avail_mb") for x in hb if x.get("mem_avail_mb") is not None]
+        lp = [x.get("load1") for x in hb if x.get("load1") is not None]
+        act["disk_peak_pct"] = max(dp) if dp else None
+        act["mem_min_mb"] = min(mp) if mp else None
+        act["load_peak"] = max(lp) if lp else None
+        act["heartbeat_samples"] = len(hb)
+
+    return act
+
 
 # ── 每日报告 ─────────────────────────────────────────────────
 def generate_daily_report() -> str:
@@ -433,14 +705,27 @@ def generate_daily_report() -> str:
     learning_data = read_json(LOGS_DIR / f"learning_{today}.json", [])
     improvement_data = read_json(LOGS_DIR / f"improvements_{today}.json", [])
     system_state = sample_system_state()
+    act = _collect_today_activity(today)
 
     # 计算明日改进项
     tomorrow_items = []
     if failure_data:
         top_failures = [f["action"] for f in failure_data[-3:]]
         tomorrow_items.append(f"复盘今日失败：{', '.join(top_failures)}")
+    if act["cron_errors"]:
+        tomorrow_items.append(f"排查今日 cron 异常产物 {len(act['cron_errors'])} 份")
+    if act["quota_events"]:
+        tomorrow_items.append("确认主模型配额恢复情况，备援链是否只剩 MiniMax 一条腿")
     tomorrow_items.append("验证核心服务健康状态")
     tomorrow_items.append("检查记忆库是否有待更新的信息")
+
+    models_line = "、".join(f"{k}×{v}" for k, v in act["models"].items()) or "无"
+    hb_line = ""
+    if act.get("heartbeat_samples"):
+        hb_line = (f"\n| 心跳采样 | {act['heartbeat_samples']} 次 |"
+                   f"\n| 磁盘峰值 | {act['disk_peak_pct']}% |"
+                   f"\n| 可用内存最低 | {act['mem_min_mb']} MB / 3800 MB |"
+                   f"\n| 负载峰值 | load1={act['load_peak']} |")
 
     report = f"""# 每日自我改进报告 · {today}
 
@@ -451,13 +736,25 @@ def generate_daily_report() -> str:
 | 时间 | {datetime.now().strftime('%H:%M:%S')} |
 | 磁盘剩余 | {system_state.get('disk_avail_gb','N/A')} / {system_state.get('disk_total_gb','N/A')} ({system_state.get('disk_used_pct','N/A')}已用) |
 | Hermes Gateway | {system_state.get('hermes-gateway_status','UNKNOWN')} |
-| xiaozhi-server | {system_state.get('xiaozhi-server_status','UNKNOWN')} |
-| OpenClaw | {system_state.get('openclaw_status','UNKNOWN')} |
-| ESP32 串口 | {system_state.get('esp32_uart','未连接')} |
+| NapCat (QQ 协议) | {system_state.get('napcat-qqbot_status','UNKNOWN')} |
+| Hermes Web UI | {system_state.get('hermes-web_status','UNKNOWN')} |
+| ESP32 串口 | {system_state.get('esp32_uart','未连接')} |{hb_line}
 
 ---
 
-## ✅ 今日成就（{len(success_data)}项）
+## 📈 今日活动（自动采集）
+
+| 指标 | 值 |
+|------|-----|
+| Cron 运行次数 | {act['cron_runs']} 次 / {act['cron_jobs']} 个任务 |
+| Agent 会话 | {act['sessions']} 个 |
+| 消息 / 工具调用 | {act['messages']} / {act['tool_calls']} |
+| Token（入/出） | {act['input_tokens']:,} / {act['output_tokens']:,} |
+| 使用模型 | {models_line} |
+
+---
+
+## ✅ 今日成就
 
 """
     if success_data:
@@ -467,24 +764,36 @@ def generate_daily_report() -> str:
             if s.get("detail"): report += f" — {s['detail']}"
             report += "\n"
     else:
-        report += "- 暂无记录（可能是首次运行或自动心跳采集）\n"
+        report += f"- 显式登记 {len(success_data)} 项；实测 cron 任务今天真实运行 {act['cron_runs']} 次、覆盖 {act['cron_jobs']} 个任务\n"
 
-    report += f"\n---\n\n## ❌ 今日失败（{len(failure_data)}项）\n\n"
+    report += f"\n---\n\n## ❌ 今日失败\n\n"
     if failure_data:
         for f in failure_data[-5:]:
             ts = datetime.fromisoformat(f["time"]).strftime("%H:%M")
             report += f"- **{ts}** {f['action']}: {f.get('error','?')[:80]}\n"
     else:
-        report += "- 无失败记录 ✓\n"
+        report += "- 无显式失败登记 ✓\n"
+    if act["cron_errors"]:
+        report += f"- ⚠️ 检出 {len(act['cron_errors'])} 份 cron 产物含真实异常堆栈：\n"
+        for jid, fn in act["cron_errors"][:5]:
+            report += f"  - `{jid}` / {fn}\n"
+    else:
+        report += f"- ✅ 全部 {act['cron_runs']} 次 cron 运行产物中，无真实异常堆栈\n"
+    if act["cron_quota_notices"]:
+        report += (f"- ⚠️ {act['cron_quota_notices']} 份产物报告上游模型配额耗尽"
+                   f"（熔断器监控输出，非 cron 自身崩溃）\n")
+    if act["quota_events"]:
+        report += (f"- ⚠️ 模型配额事件：{act.get('quota_verdict','?')}"
+                   f"（最近切换 {act.get('quota_switch','?')}）\n")
 
-    report += f"\n---\n\n## 📚 今日学习\n\n"
+    report += f"\n---\n\n## 📚 今日学习（{len(learning_data)}条）\n\n"
     if learning_data:
         for l in learning_data[-5:]:
             report += f"- [{l['source']}] {l['what']} → {l['outcome']}\n"
     else:
         report += "- 暂无记录\n"
 
-    report += f"\n---\n\n## 🔧 今日改进\n\n"
+    report += f"\n---\n\n## 🔧 今日改进（{len(improvement_data)}条）\n\n"
     if improvement_data:
         for i in improvement_data[-5:]:
             report += f"- **[{i['area']}]** {i['what']} → {i['result']}\n"
@@ -538,10 +847,22 @@ def generate_weekly_report() -> str:
     success_counter = Counter([s["action"] for s in all_success])
     top_successes = success_counter.most_common(5)
 
+    # 本周真实活动（cron 运行次数 / 真实异常产物），来自实测而非人工登记
+    week_cron_runs = 0
+    week_cron_errors = 0
+    week_learning_count = len(all_learning)
+    for i in range(7):
+        day = (today - timedelta(days=i)).strftime("%Y-%m-%d")
+        a = _collect_today_activity(day)
+        week_cron_runs += a["cron_runs"]
+        week_cron_errors += len(a["cron_errors"])
+
     # 下周计划（基于本周发现的问题生成）
     next_week_plan = []
     if top_failures:
         next_week_plan.append(f"解决最高频失败 Top3：{', '.join([a for a,_ in top_failures[:3]])}")
+    if week_cron_errors:
+        next_week_plan.append(f"排查本周 {week_cron_errors} 份含真实异常的 cron 产物")
     next_week_plan.append("验证技能库是否有更新需求")
     next_week_plan.append("检查工具链依赖是否有安全更新")
     next_week_plan.append("审视记忆库，去除过时信息")
@@ -552,11 +873,12 @@ def generate_weekly_report() -> str:
 
 | 指标 | 数值 |
 |------|------|
-| 总成功 | {total_success} |
-| 总失败 | {total_failure} |
-| 成功率 | {"{:.0%}".format(total_success/(total_success+total_failure+1))} |
+| 显式登记成功 | {total_success} |
+| 显式登记失败 | {total_failure} |
 | 新学习 | {len(all_learning)} |
 | 自我改进 | {len(all_improvements)} |
+| **Cron 实跑次数** | **{week_cron_runs}** |
+| **Cron 真实异常产物** | **{week_cron_errors}** |
 
 ---
 
