@@ -317,7 +317,50 @@ P
 （系统 python3 没有 → 会打 `ground truth UNAVAILABLE` 并把判据降级成 A/B 相对比值）。
 复跑数字时用 `~/.hermes/hermes-agent/.venv/bin/python`，不是裸 `python3`。
 
-### 2026-12-28 新增：审计「agent 有没有按自己的计划做」用轨迹证据，不用自述
+## 2026-12-28 新增：空白平面的第三个关键词组 —— 工具「观测保真度」
+
+队列全 completed 后自选题，本轮用**第三个关键词组**扫出空白面：
+`false-empty-result` / `observation-masking` 在**队列面 + 2637 个 SKILL.md 文档面均 0 命中**，
+而 `tool-output-truncation` / `idempotency` / `budget-control` 等组都有命中（说明扫描器有效，不是全零）。
+
+**★ 选题判据补充：关键词要成「对立面」而不是同义词。**
+本轮用 `empty vs error` 这组对立关系命名，才命中一个此前没人写过的平面；
+如果用 `truncation` / `idempotency` 这种单一概念词，撞的是已有主题。
+
+### 2026-12-28 新增：审计器写完先跑负控，负控抓到的第一个 bug 往往在「解析层」
+
+本轮审计器（观测保真度）第一次跑真实数据就崩了两次，**都不是逻辑错，是解析层错**：
+
+1. **state.db 的 tool 结果不是纯 JSON。** Hermes 在 JSON 后面追加上下文，
+   web_search/web_extract 外面还套 `<untrusted_tool_result source="...">`，
+   JSON 嵌套在**一段散文之后**。裸 `json.loads()` 把 **3012/37560 = 8%** 误判成 unparsable。
+   修法：`json.JSONDecoder().raw_decode()` + 先定位第一个 `{`；
+   包装器必须**从标签之后**再找 `{`，否则会抓到散文里的字符。
+2. **「agent 接下来做了什么」必须拿全量消息行，不能只拿 tool 行。**
+   assistant 行与 tool 行**交错**：发起调用的 assistant 行在 tool 行**之前**，
+   但下一个 assistant 行在 tool 行**之后**。只按 tool 行建 session 索引 →
+   `behaviour_after` 全量返回 `no_followup`。
+   ★ **这个 bug 最危险**：它不报错，输出还「很干净」——
+   会得到一个看起来权威但**完全是假的**结论（仿佛「静默空后 100% 无后续行为」）。
+   **凡是审计「agent 后续行为」的脚本，必须确认 assistant 行进了 session 索引。**
+3. **bucket 里存什么形状要一开始定死。** 3-tuple / 5-tuple 来回改了两次，
+   每次一个 `ValueError: not enough values to unpack`。
+   规则：**bucket 直接存原始行，下游按索引取**，不要在中间层重新打包。
+
+> 通用教训：**负控的价值不在于「发现分类逻辑写错了」，而在于「发现我根本没读到数据」。**
+> 「全量 no_followup」这种"干净得可疑"的结果，是审计器没干活的最强信号 —— 见到就查。
+
+### 2026-12-28 新增：state.db 是审计本机 agent 行为的首选真证据面
+
+比读 cron 产物 markdown 和 agent 自述都强。三个可用数据面（本轮实战）：
+- `messages` 表 role='tool' → 37560 条工具结果，**这是工具观测保真度的全量样本**
+- `messages.tool_calls`（JSON 字符串，非 ASCII 转义成 `\\uXXXX`，需 `json.loads` 一次）
+- `messages.tool_name` / 由 `tool_calls` 的 `call_id` 反查工具名
+
+**注意**：`tool_name` 列在部分行是 NULL，要靠 assistant 行 `tool_calls[].call_id`
+→ `messages.tool_call_id` → `function.name` 三段关联补齐，否则按工具分组会漏一大半。
+
+## 2026-12-28 新增：审计「agent 有没有按自己的计划做」用轨迹证据，不用自述
 
 新技能 `research/agent-plan-adherence-2026`（脚本 `~/.hermes/skills/research/agent-plan-adherence-2026/scripts/`）。
 
