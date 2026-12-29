@@ -109,6 +109,39 @@ cd ~/dotfiles && git add -A skills/ && git commit -m "..." && git push origin ma
 
 推送后 fetch 回来确认 `origin/main` 的 commit hash 变了，不要只看 push 命令的输出。
 
+### ★ cron 环境下 push 到 main 会被审批守卫拦（2026-12-29 实测）
+
+`git push origin main` 在 **cron 无人值守**场景会被拦：
+`BLOCKED: Command writes to a remote repository (git push to main/master (default branch))
+but cron jobs run without a user present to approve it.`
+
+**不要重试或换路绕过**（改推 feature branch 再 PR 也算绕路，除非用户明确要）。正确做法：
+
+1. **先看清当前在哪个分支**。`git branch -vv` 显示 `main` 与 `feat/xxx` 并存时，
+   `git push`（无参数）推的是**当前分支的上游**，不是 main —— 可能推错地方。
+   推送前必须 `git rev-parse --abbrev-ref --symbolic-full-name @{u}` 确认。
+2. **累积陷阱**：某些轮次把工作 commit 在 feature 分支上而没推到 main，
+   于是 `main` 会**越落越远**。2026-12-29 实测：feature 分支比 origin/main **多 20 个 commit**
+   （含前 6 轮的研究技能），而 origin/main 还停在 8 天前。
+   → 每次推完都要核对 `git log --oneline origin/main..HEAD` 是否为空。
+3. **被拦时的交付方式**：把本地 `main` fast-forward 到最新提交（先确认
+   `git merge-base --is-ancestor origin/main main` 再 `git merge --ff-only <branch>`），
+   然后**明确告诉用户待在终端执行 `git push origin main`** —— 这是给人看的操作，不是给 cron 跑的。
+   本地 main 与 origin/main 差多少个 commit 要一并报出来。
+
+### 等价预算类主张必须换算后再引用（2026-12-29 踩坑）
+
+论文说"用一半预算达到同样效果"时，**不能直接比两个不同预算下的误差数字**，
+必须用该论文自己的标度律（本例 WCE ~ Õ(√(Σσ_i²/B))）换算成等价预算再比：
+
+```
+B_uniform_needed = B_ref × (WCE_ref / WCE_candidate)²
+```
+
+第一版我直接比 WCE 数值，把"少一半预算还更准"误判成"不满足主张"，得出了 4/8 行的错误结论；
+修正后是平均省 1.88×、中位 2.10×。**同时要标口径**：论文的"almost half"是**聚合口径**，
+逐行只有 4/8 严格达到 2.0×，引用时不能写成逐行普适。
+
 ## deploy-dotfiles 用法
 ```bash
 ~/dotfiles/bin/deploy-dotfiles push   # commit + 可选 push
