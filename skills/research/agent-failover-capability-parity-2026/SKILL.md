@@ -105,9 +105,9 @@ B3 门禁不存在 = 没人检查这件事。
 > **必须用 `~/.hermes/hermes-agent/.venv/bin/python`**，不是裸 `python3`——
 > 审计器要 import Hermes 自己的 `agent.model_metadata` 做活体解析。
 
-## 本轮自产 6 个真 bug（负控逼出来的，通用教训）
+## 这个审计器自产 9 个真 bug（负控逼出来的，通用教训）
 
-**这个审计器第一版报出的每个结论都是错的，全靠负控和变异测试抓出来。**
+**第一版报出的每个结论都是错的，全靠负控和变异测试抓出来。**
 这些坑对所有「审计 Hermes 自身」的脚本通用：
 
 ### 1. `providers.custom.models` 是 list 不是 dict
