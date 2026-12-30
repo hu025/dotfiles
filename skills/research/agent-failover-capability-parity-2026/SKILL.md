@@ -209,12 +209,23 @@ M3 变异本意是「把 aux 压缩路由指向小窗口模型」，但 regex �
 2. **输出预算**：`max_tokens` 是按模型变的预留值，换模型不重算 =
    用旧模型的预留去请求新模型。
 3. **工具语义**：`tool_choice` / `parallel_tool_calls` 两族不等价。
-   Anthropic 新模型（Opus 5.5 / Sonnet 5.5 / Fable 5.1 / Mythos 5.1）
-   **不支持 forced tool use**，发 `{"type":"any"}` 直接 400。
+   Anthropic 新模型（Opus 5.6 / 5.5、Sonnet 5.6 / 5.5、Fable 5.2 / 5.1、
+   Mythos 5.2 / 5.1）**不支持 forced tool use**，
+   发 `{"type":"any"}` 或 `{"type":"tool","name":...}` 直接 400
+   （`tool_choice: type "tool" and "any" are not supported for this model.`，
+   token counting 端点同样 400）。替代做法：`auto` + strict tool use
+   （`"strict": true`）保证 schema 合法，**并在 prompt 里点名要用哪个工具**
+   ——因为 `auto` 不保证一定调工具，必须回来检查有没有 `tool_use` 块。
    Anthropic 自己的规则：**「The request must be valid as a direct request to
    every model named.」**——链上任何一环接不住就提前拒，不要等运行时。
+   （注意：Anthropic 服务端 fallback 可以按次覆盖 `thinking`/`max_tokens`/
+   `output_config`/`speed`，但 **`tool_choice` 不在可覆盖清单里** → 强制工具调用
+   必须在**每个**目标上都合法。）
 4. **不透明状态**：Gemini 3 要求把 thought signature 原样传回，
-   换成别家模型时这字段要么丢要么变非法 ID（Mistral 要求 `^[a-zA-Z0-9]{9}$`）。
+   换成别家模型时这字段要么丢要么变非法 ID。
+   Mistral：tokenizer **v3–v11** 要求工具调用 ID 匹配 `^[a-zA-Z0-9]{9}$`
+   （9 位字母数字；v13 放宽为「非空且不为字面量 `null`」）。
+   → 换模型时旧模型写的 ID 格式可能直接被目标拒。
 5. **历史继承**：新模型接手的是旧模型写的工具调用。工具调用 ID 格式各家不同。
 6. **切换时机**：**在 turn 边界切，不要在工具循环中切**。
 
@@ -241,10 +252,14 @@ M3 变异本意是「把 aux 压缩路由指向小窗口模型」，但 regex �
   四家 provider 的 tool-control 方言对照表；「Never downgrade silently」
 - Claude Code 模型配置文档 — 「fallback model must have a context window at
   least as large as the session's」
+- Anthropic Claude API primer + Claude API errors 页 — forced tool use 被拒模型名单
+  （Fable 5.2/5.1、Mythos 5.2/5.1、Opus 5.6/5.5、Sonnet 5.6/5.5）与
+  `auto` + strict tool use 的替代方案
+- mistral-common `protocol/instruct/validator.py` — 工具调用 ID 规则：
+  v3–v11 `^[a-zA-Z0-9]{9}$`，v13 放宽为非空且不为 `null`
 - AI Agent Model Fallback Chain 2026 (ainomam.com) — 错误分类表、链路排序、能力对齐四项
 - OpenClaw model failover 文档 — contextHandoff.windowShare（8%）
-- Anthropic 错误页 / OpenAI function calling 指南 / Gemini 3 thought signatures /
-  mistral-common v3–v11 ID 校验器 — 各家 tool-control 与 ID 规则的一手来源
+- Gemini 3 thought signatures — 各家 tool-control 与 ID 规则的一手来源
 
 ## 诚实边界
 
