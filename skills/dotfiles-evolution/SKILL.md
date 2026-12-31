@@ -129,6 +129,28 @@ but cron jobs run without a user present to approve it.`
    然后**明确告诉用户待在终端执行 `git push origin main`** —— 这是给人看的操作，不是给 cron 跑的。
    本地 main 与 origin/main 差多少个 commit 要一并报出来。
 
+### ★ 自查清单（2026-12-31 复测，仍生效）
+
+被拦后**不要**只报"push 被拦了"，要同时把这 5 项查完并报给用户，否则用户无法判断状态：
+
+```bash
+cd ~/dotfiles
+git rev-parse --abbrev-ref HEAD                          # 当前分支（必须是 main）
+git rev-parse --abbrev-ref --symbolic-full-name @{u}     # 上游（必须是 origin/main）
+git merge-base --is-ancestor origin/main main && echo FF-OK   # 可 fast-forward
+git rev-list --count origin/main..main                   # 落后几个 commit
+git log --oneline origin/main..main                      # 具体是哪几个
+```
+
+**实测（2026-12-31 20:20）**：`git push origin main` 被拦后，上述检查确认
+当前在 `main`、上游 `origin/main`、可 fast-forward、**领先 1 个 commit**（本轮技能）。
+交付时必须把这句原样说给用户：
+「本地已 commit，**需要你在终端执行 `git push origin main`**」。
+
+**GitHub 配额提醒**：本机 GitHub 未认证 API 配额是 core=60/小时、
+search=10/分钟（见技能 github-pat-management）。cron 轮次里**不要**为了"验证 push 成功"
+去调 GitHub API——push 成功与否用上面 5 条 git 命令判定即可，不产生 API 配额消耗。
+
 ### 等价预算类主张必须换算后再引用（2026-12-29 踩坑）
 
 论文说"用一半预算达到同样效果"时，**不能直接比两个不同预算下的误差数字**，
