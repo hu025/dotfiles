@@ -235,3 +235,13 @@ Hermes 只读后者。研究任务经常只写 dotfiles 侧，结果技能永远
 git clone https://github.com/hu025/dotfiles.git ~/dotfiles
 ~/dotfiles/bin/sync-skills  # 同步到 ~/.hermes/skills/
 ```
+
+## ★ 三方对账（部署对等）入口
+
+本技能只讲**怎么判断两边谁新**；`base(最后一次下发) / config(dotfiles) / live(runtime)` 的
+**三方对账 + 下发闸门盲区检测**在 `research/agent-skill-deployment-parity-2026`
+（脚本 `scripts/skill_parity_audit.py`，只读）。
+
+实测：本机 56 项三方不一致；`bin/sync-skills` 的 `find -newer` 闸门漏掉 50/56，
+其中「运行时比仓库新」的 35 项里有 30 项被静默跳过 → 运行时新内容永远传不回仓库。
+**闸门建议改成内容哈希比较**（mtime 在 `shutil.copy2` 保留源 mtime 的镜像机制里不可信）。
