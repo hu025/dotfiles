@@ -764,3 +764,68 @@ v2 一度把 `cron/executions.py` 的真实站点**漏掉了**，因为右操作
 
 前两条正是「连续 5 轮在调研+脚本做完后被工具调用上限截断」的**量化证据** ——
 以后「本轮没做完」可以直接查这个表，不用翻产物。
+
+## 2027-01-02 新增：第五组关键词 + 「先 grep 配置键，再断言能力缺失」
+
+本轮队列 146 主题全 completed（0 pending），自主选题。用**第五组关键词**
+`cardinality` / `telemetry tax` / `otel_tax` / `message_order` / `model_drift` 扫，
+得到 3 个真空白面（队列面 + 524 篇非 vendored SKILL.md 均 0 命中）：
+
+| 关键词组 | queue | docs | 结论 |
+|---|---|---|---|
+| `cardinality` | 0 | 0 | **真空白** → 选了它所在的「保留经济学」平面 |
+| `otel_tax` / `telemetry tax` | 0 | 0 | 同上（同一上位概念） |
+| `message_order` | 0 | 0 | 空白但本机无对应机制 → 放弃 |
+| `model_drift` / `slo_drift` | 0 | 0 | 空白但本机无对应机制 → 放弃 |
+
+> **选题再加一条硬判据（比「能量出数字」还靠前）**：
+> **空白面必须在本机有一个「可被审计的具体对象」**——
+> 不能只是「文献里没人写过」，还得是「这台机器上有对应机制/数据可量」。
+> `message_order` / `model_drift` 是空白，但本机没有可测对象 → 开题只能写成综述。
+
+### ★ 新踩的坑：写「本机没有 X」之前，先 grep X 的配置键
+
+本轮差点在 SKILL.md 写成「**Hermes 没有 prompt 保留机制**」——**错的**。
+
+实测：
+- `config.yaml` 有 `sessions.auto_prune: false` / `checkpoints.auto_prune: false`
+- `persistence/housekeeping/maintenance.py` 有 `prune_sessions` / `prune_reclaim_estimate`
+- `session_retention.run_auto_prune_and_vacuum` 是完整的自动 prune + VACUUM 链
+- `hermes_cli/prune_advisor.py` 在磁盘低时**主动提示**用户去开这个键
+- `hermes_cli/doctor_state.py:409` **doctor 已经会报**
+  「state.db is large — enable sessions.auto_prune in config.yaml」
+
+真实结论是「**机制在，但没武装**」，不是「机制不存在」。
+> **这两句话导向完全不同的修复动作**：前者要写代码，后者改一行配置。
+> 写错会把「改配置」做成「造一个新子系统」。
+
+**规则**：断言「本机缺某能力」之前，先
+① `search_files` 搜配置键名 ② `search_files` 搜代码里的函数名
+③ 搜已有的 CLI 子命令（`hermes_cli/` 下的 `prune_advisor` / `doctor_state` 就是这么找到的）。
+**三样都空，才能说「没有」。**
+
+### ★ 审计器的「0 发现」陷阱又出现了一次——这次是「引用通道漏了一半」
+
+本轮审计孤儿 prompt 时，只查了 `sessions.system_prompt_hash` 一列 →
+报出 **52 个孤儿** → 看起来像「prune 从没跑过」→ 会去修一个不存在的 bug。
+把 `sessions.tool_names`（工具列表的 pin，也是指向 `system_prompts.hash` 的引用）加进 UNION →
+**真实孤儿 0 条**。
+
+> **通用教训：引用完整性检查必须枚举「所有指向该对象的列」。**
+> 找法不是猜，是**去读写入方的代码**：`persistence/sqlite/conversation/_store/prompt_refs.py`
+> 里的 `PROMPT_UNREFERENCED_SQL` 直接写明了两个条件。
+> **审计器要抄「被审对象的实现」，不要按直觉设计口径。**
+
+### 本轮负控的三层全部用上了（17/17 PASS）
+
+- **构造反例**（4）：fixture 复现手工答案（3 条全旧 = 3 条/6000B；
+  1 旧+1 新共享 = 只回收 1 条/2000B；tool_names-only 不是假孤儿；真孤儿必被检出）
+- **真实安装已知阳性**（4）：`auto_prune=false` ×2、prompt 载荷 >150MB、回收量落在 100–200MB
+- **变异真实数据**（5）：改 `auto_prune` → 结果翻转 → 改回去 → 翻转回来；
+  session 变新 → 回收归零；**加一个新引用者 → 回收归零**（这一条直接证明引用计数逻辑不是摆设）
+- **通用不变量**（3）：INV-1 引用计数回收率 ≤ 朴素行数占比；INV-3 空输入报 0 不崩；
+  INV-4 每条 finding 都有非空 detail
+
+> **「加一个新引用者 → 回收归零」是本轮最有价值的一条变异断言**：
+> 它验证的是**因果方向**（共享阻止回收），而不是「数字恰好对」。
+> 变异测试的价值在于：**改数据 → 结果必须翻**；只跑一次真实数据看不出因果。
