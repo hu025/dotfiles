@@ -618,6 +618,63 @@ v2 一度把 `cron/executions.py` 的真实站点**漏掉了**，因为右操作
 → 修法：断言「**还需要多少额外真实工作量**」而不是「触发了没有」——
    前者是无歧义的期望值（10.0），后者依赖场景的时间点。
 
+## 2027-01-01 新增：★「收口半成品」时，它的**结论数字**也要复核 —— 首版错了 7 处
+
+本轮收口 2027-01-01 16:00 那轮留下的 `agent-recovery-routing-2026`（脚本在、SKILL.md 无、
+队列无条目、git 未跟踪）。按「半成品比新开题更值钱」收口，**但不能直接信它的结论数字**。
+
+交叉核对首版输出 vs state.db 原始行，发现 **7 个真 bug，每一个都改变结论**：
+
+| # | Bug | 症状 |
+|---|---|---|
+| 1 | 重复证据行 | state.db 有 **2180 个 tool_call_id 带 2-3 行**（2551 extra rows，id 间隔 2 占 3737/4731）。同一失败被计 2-3 次 |
+| 2 | prev 调用近似 | 回扫找最近 assistant 行取 `cands[0]`，但 **13.3% 的 assistant 行发多个 call**（4,850/36,492）→ 实测 **5,256 行（12.6%）prev 不匹配** |
+| 3 | 错误文本是 JSON 信封 | `exit_code != 0` 分支返回**整个 JSON**，真错误在 `output` 字段 → **1930 条里 1819（94%）误判 UNCLASSIFIED** |
+| 4 | 忽略 exit_code_meaning | **1,334 行** output 和 error 都为空，唯一可读文本在 `exit_code_meaning` → 1,297 条错误文本为空 |
+| 5 | 假阳性 | `exit_code_meaning: "No matches found (not an error)"` → **51 行被当成失败** |
+| 6 | SIGTERM 算成 agent 失败 | exit -15/-9 是 Hermes 自己杀的（外部终止），agent 没有选择权 |
+| 7 | background payload 形状不同 | 后台 job 文本在 `output_preview`（不是 `output`），`exit_code` 是**字符串** `"1"` → `isinstance(ec,int)` 恒 False → **88 行真失败被静默当成功** |
+
+修完后：UNCLASSIFIED 79%→78%、DETERMINISTIC 16%→17.6%、routing 1342→1203。
+
+> **★ 通用教训一：payload「形状」比「内容」更容易出错。**
+> 同一个 `terminal` 工具，前台 payload 是 `{output, exit_code:int, error}`，
+> 后台 payload 是 `{output_preview, exit_code:"1"(str), status, pid, ...}`。
+> **按字段名写解析器 = 给每种形状留一个静默漏检的洞。**
+> → 写审计器前先 **枚举本机所有实际出现的 payload 形状**（`GROUP BY key set`）。
+
+> **★ 通用教训二：「失败率」和「故障率」是两件事。**
+> 本轮最大可行动发现：856 次「空输出失败」**全部是同一条** `test -f X && cat X`。
+> 文件不存在时 `test -f` 返回 exit 1 —— **这是正常语义，不是故障**。
+> 但每一条都被计为工具失败 → agent 输出 `[SILENT]` → **用户永远收不到 ETF 告警，连续 856 次**。
+> → 审计任何失败率，**第一件事是排除「退出码非零但语义正常」的分支**。
+> → 尤其要检查 `exit_code_meaning` 这类旁注字段：Hermes 已经在里面写了
+>   `"not an error"` / `"often normal"` / `"expected, not an error"`。
+
+> **★ 通用教训三：`exit_code != 0` ≠ 失败，`exit_code == 0` ≠ 成功。**
+> 退出码只是线索，语义在旁注字段里。
+
+> **★ 通用教训四：外部终止要与 agent 的选择分开。**
+> SIGTERM / SIGKILL / OOM / timeout 是 Hermes 杀的，agent 没有选择权。
+> 混进「agent 决策质量」的分母，会把「环境杀了我」算成「agent 决策差」。
+
+> **★ 通用教训五：并行 tool call 会打断「前一次调用」的位置假设。**
+> 13.3% 的 assistant 行发多个 call，回扫取 `cands[0]` **必然错**。
+> → 任何「这次调用是谁发起的」需求，**用 `call_id` 精确关联**，不要用位置近似。
+
+## 2027-01-01 新增：负控的「已知阳性」必须从**本机真实数据**里挑
+
+本轮负控第一版写「已知阳性 = 一条 `command not found` 的真实行」→ **找不到**，
+因为本机根本不用这个词，本机的确定性失败是 Python Traceback / ModuleNotFoundError /
+`Refusing to write` 守卫。
+
+→ **已知阳性要从本机真实数据里挑，且要先确认那条短语真的存在。**
+挑不到就说明测试写错了，不是被测代码错了 —— 这和「断言写错」是同一类，
+必须区分清楚，否则会去改正确的代码。
+
+配套踩坑：`json_extract(content, '$.exit_code')` 在**非 JSON 的 tool 行上会报
+`malformed JSON`** 直接中断整个查询 → 退出码过滤必须放在 Python 侧做，不能放 SQL。
+
 ## 2026-12-28 新增：审计「agent 有没有按自己的计划做」用轨迹证据，不用自述
 
 新技能 `research/agent-plan-adherence-2026`（脚本 `~/.hermes/skills/research/agent-plan-adherence-2026/scripts/`）。
