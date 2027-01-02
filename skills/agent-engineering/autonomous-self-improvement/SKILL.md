@@ -960,3 +960,20 @@ v2 一度把 `cron/executions.py` 的真实站点**漏掉了**，因为右操作
 > **「加一个新引用者 → 回收归零」是本轮最有价值的一条变异断言**：
 > 它验证的是**因果方向**（共享阻止回收），而不是「数字恰好对」。
 > 变异测试的价值在于：**改数据 → 结果必须翻**；只跑一次真实数据看不出因果。
+
+## 2027-01-02 16:00 新增：`git push` 被拦已是稳定常态（第 8 次），且 commit 本身不受影响
+
+本轮 `git push origin main` 再次被拦（同一 BLOCKED 文案）。
+★ **重要区别**：**`git add` / `git commit` 完全不受拦** —— 只有「写远端」这一动作需要审批。
+所以 cron 里的正确收口顺序是：
+`git add` → `git commit`（都成功）→ `git push`（被拦）→ 报告里写明「本地 commit 等用户推」。
+不要因为 push 被拦就跳过 commit —— commit 才是资产，push 可以事后补。
+
+本轮收口检查 `git log origin/main..HEAD` = **只有本轮的 1 个 commit，无历史积压**
+（说明上一轮的 commit 都已推上去；这一条检查每次都要跑，不能假设）。
+
+★ **另一个本轮踩到的坑**：`write_file` 到 `~/.hermes/cache/scratch/queue_update.py`
+被 **stale_write_blocked** 拦下 —— 因为 scratch 里已有上一轮（2027-01-02 08:00）遗留的同名文件，
+而本轮没读过它的全文。
+→ **每轮起新文件名**（带轮次标识，如 `queue_update_handoff.py`），别复用 scratch 文件名；
+→ 或者先 `read_file` 读全文再写。前者更省事。
